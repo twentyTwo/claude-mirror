@@ -41,9 +41,9 @@ every 60 seconds.
 
 Both limits are visible on the taskbar button itself:
 
-- a **corner badge** — a dark chip with two mini progress bars, `5h` and `7d`, each
-  filled to its live percent and colored independently (green < 70%, yellow < 90%, red
-  beyond);
+- the **taskbar icon itself is dynamic** — a dark chip with two mini progress bars,
+  `5h` and `7d`, each filled to its live percent and colored independently
+  (green < 70%, yellow < 90%, red beyond), redrawn whenever the limits move;
 - the **progress bar** on the button highlights the driving limit with the same colors;
 - the **window title** spells both out — `Claude Lens — 5h 13% · 7d 32%` — visible as the
   taskbar label (with labels shown) and on hover.

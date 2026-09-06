@@ -13,6 +13,8 @@ public sealed partial class MainWindow : Window
 {
     private readonly TaskbarProgressService _taskbar = new();
     private readonly MainViewModel _vm;
+    private IntPtr _dynamicIcon;          // HICON currently applied to the window
+    private string? _dynamicIconKey;      // what it was rendered from
 
     public MainWindow()
     {
@@ -29,10 +31,57 @@ public sealed partial class MainWindow : Window
         {
             // The taskbar button is created with the window; re-apply the last known state.
             _taskbar.Bind(WindowNative.GetWindowHandle(this));
-            if (_vm.LastPressure is { } p) _taskbar.Update(p);
+            if (_vm.LastPressure is { } p)
+            {
+                _taskbar.Update(p);
+                UpdateDynamicIcon(p);
+            }
         };
 
         ContentFrame.Navigate(typeof(DashboardPage));
+    }
+
+    /// <summary>
+    /// Makes the taskbar icon itself the live indicator: the two 5h/7d bars are
+    /// rendered into an HICON and applied to the window whenever the limits move.
+    /// Without limit data the static app icon is restored.
+    /// </summary>
+    private void UpdateDynamicIcon(UsagePressure pressure)
+    {
+        int? fivePct = pressure.FiveHourFraction is { } f ? (int)Math.Round(f * 100) : null;
+        int? sevenPct = pressure.WeeklyFraction is { } w ? (int)Math.Round(w * 100) : null;
+
+        var key = fivePct is null && sevenPct is null
+            ? null
+            : $"{fivePct}|{sevenPct}|{pressure.State}";
+        if (key == _dynamicIconKey) return;
+
+        if (key is null)
+        {
+            AppWindow.SetIcon("Assets/AppIcon.ico");
+            DestroyDynamicIcon();
+            _dynamicIconKey = null;
+            return;
+        }
+
+        var icon = UsageIconFactory.Create(
+            fivePct,
+            fivePct is null ? null : UsageIconFactory.StateForFraction(pressure.FiveHourFraction!.Value),
+            sevenPct,
+            sevenPct is null ? null : UsageIconFactory.StateForFraction(pressure.WeeklyFraction!.Value));
+        AppWindow.SetIcon(Microsoft.UI.Win32Interop.GetIconIdFromIcon(icon));
+        DestroyDynamicIcon();
+        _dynamicIcon = icon;
+        _dynamicIconKey = key;
+    }
+
+    private void DestroyDynamicIcon()
+    {
+        if (_dynamicIcon != IntPtr.Zero)
+        {
+            PInvoke.DestroyIcon(_dynamicIcon);
+            _dynamicIcon = IntPtr.Zero;
+        }
     }
 
     private void OnVmPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -46,7 +95,11 @@ public sealed partial class MainWindow : Window
         {
             PressureText.Text = _vm.PressureText;
             PressurePill.Background = _vm.PressureBrush;
-            if (_vm.LastPressure is { } p) _taskbar.Update(p);
+            if (_vm.LastPressure is { } p)
+            {
+                _taskbar.Update(p);
+                UpdateDynamicIcon(p);
+            }
         }
         else if (e.PropertyName == nameof(MainViewModel.AsOfText))
         {

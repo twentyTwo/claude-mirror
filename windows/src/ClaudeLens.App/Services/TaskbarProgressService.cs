@@ -25,17 +25,9 @@ internal interface ITaskbarList3
     void SetActiveAlt(IntPtr hwnd);
     // ITaskbarList2
     void MarkFullscreenWindow(IntPtr hwnd, [MarshalAs(UnmanagedType.Bool)] bool fFullscreen);
-    // ITaskbarList3 — every slot up to the ones we call; unused ones keep IntPtr placeholders.
+    // ITaskbarList3 (only the slots up to the ones we call need declaring)
     void SetProgressValue(IntPtr hwnd, ulong ullCompleted, ulong ullTotal);
     void SetProgressState(IntPtr hwnd, TbpFlag tbpFlags);
-    void RegisterTab(IntPtr hwndTab, IntPtr hwndMDI);
-    void UnregisterTab(IntPtr hwndTab);
-    void SetTabOrder(IntPtr hwndTab, IntPtr hwndInsertBefore);
-    void SetTabActive(IntPtr hwndTab, IntPtr hwndMDIActive, [MarshalAs(UnmanagedType.Bool)] bool fSetActive);
-    void ThumbBarAddButtons(IntPtr hwnd, uint cButtons, IntPtr pButtons);
-    void ThumbBarSetButtons(IntPtr hwnd, uint cButtons, IntPtr pButtons);
-    void ThumbBarSetImageList(IntPtr hwnd, IntPtr himl);
-    void SetOverlayIcon(IntPtr hwnd, IntPtr hIcon, [MarshalAs(UnmanagedType.LPWStr)] string? pszDescription);
 }
 
 [ComImport]
@@ -43,18 +35,15 @@ internal interface ITaskbarList3
 internal class TaskbarList { }
 
 /// <summary>
-/// Draws the usage indicator directly on the Windows taskbar button:
-/// the progress bar carries the 5-hour limit (green under 70% of budget,
-/// yellow to 90%, red beyond), the corner badge carries the weekly percent,
-/// so both limits are visible at a glance. The live rate-limit percentage
-/// Claude Code shows in /usage is server-side; these come from its local cache.
+/// Draws the progress indicator on the taskbar button: the native progress bar
+/// highlights the driving limit (green under 70%, yellow to 90%, red beyond).
+/// The live per-window bars are carried by the window icon itself, rendered by
+/// <see cref="UsageIconFactory"/> and applied by MainWindow.
 /// </summary>
 internal sealed class TaskbarProgressService : IDisposable
 {
     private ITaskbarList3? _taskbar;
     private IntPtr _hwnd;
-    private IntPtr _lastOverlayIcon = IntPtr.Zero;
-    private string? _lastOverlayKey;
 
     public void Bind(IntPtr hwnd)
     {
@@ -72,7 +61,6 @@ internal sealed class TaskbarProgressService : IDisposable
         if (fraction is null)
         {
             _taskbar.SetProgressState(_hwnd, TbpFlag.NoProgress);
-            SetOverlay(null);
             return;
         }
 
@@ -84,76 +72,13 @@ internal sealed class TaskbarProgressService : IDisposable
         };
         _taskbar.SetProgressValue(_hwnd, (ulong)(fraction * 1000), 1000);
         _taskbar.SetProgressState(_hwnd, state);
-
-        // The badge carries both windows as mini bars; the main bar highlights
-        // the driving limit.
-        if (pressure.FiveHourFraction is not null)
-        {
-            var fivePct = (int)Math.Round(pressure.FiveHourFraction.Value * 100);
-            int? sevenPct = pressure.WeeklyFraction is { } w ? (int)Math.Round(w * 100) : null;
-            SetOverlay(new OverlayData(
-                fivePct,
-                StateForFraction(pressure.FiveHourFraction.Value),
-                sevenPct,
-                sevenPct is null ? null : StateForFraction(pressure.WeeklyFraction!.Value)));
-        }
-        else
-        {
-            SetOverlay(null);
-        }
     }
 
-    private sealed record OverlayData(int FivePercent, UsagePressureState FiveState, int? SevenPercent, UsagePressureState? SevenState);
-
-    private static UsagePressureState StateForFraction(double fraction) => fraction switch
-    {
-        >= UsagePressure.HighThreshold => UsagePressureState.High,
-        >= UsagePressure.WarningThreshold => UsagePressureState.Warning,
-        _ => UsagePressureState.Ok,
-    };
-
-    private void SetOverlay(OverlayData? data)
-    {
-        if (_taskbar is null) return;
-
-        var key = data is null ? null
-            : $"{data.FivePercent}|{data.FiveState}|{data.SevenPercent}|{data.SevenState}";
-        if (key == _lastOverlayKey) return;
-
-        if (_lastOverlayIcon != IntPtr.Zero)
-        {
-            PInvoke.DestroyIcon(_lastOverlayIcon);
-            _lastOverlayIcon = IntPtr.Zero;
-        }
-
-        if (key is null)
-        {
-            _taskbar.SetOverlayIcon(_hwnd, IntPtr.Zero, null);
-            _lastOverlayKey = null;
-            return;
-        }
-
-        var d = data!;
-        var icon = OverlayIconFactory.Create(d.FivePercent, d.FiveState, d.SevenPercent, d.SevenState);
-        var description = d.SevenPercent is { } sp
-            ? $"5h limit: {d.FivePercent}% · 7d limit: {sp}%"
-            : $"5h limit: {d.FivePercent}%";
-        _taskbar.SetOverlayIcon(_hwnd, icon, description);
-        _lastOverlayIcon = icon;
-        _lastOverlayKey = key;
-    }
-
-    public void Clear()
-    {
-        if (_taskbar is null) return;
-        _taskbar.SetProgressState(_hwnd, TbpFlag.NoProgress);
-        SetOverlay(null);
-    }
+    public void Clear() => _taskbar?.SetProgressState(_hwnd, TbpFlag.NoProgress);
 
     public void Dispose()
     {
-        if (_lastOverlayIcon != IntPtr.Zero) PInvoke.DestroyIcon(_lastOverlayIcon);
-        _lastOverlayIcon = IntPtr.Zero;
+        // Nothing held; kept for symmetric lifetime handling.
     }
 }
 
@@ -165,21 +90,29 @@ internal static partial class PInvoke
 }
 
 /// <summary>
-/// Renders the taskbar corner badge: a dark chip with one row per limit window
-/// ("5h", "7d"), each a mini progress bar filled to the window's percent and
-/// colored by its own pressure. Bars are filled rectangles so they stay legible
-/// at the small taskbar overlay size where text would not.
+/// Renders the dynamic taskbar/window icon: a dark rounded chip with one row per
+/// limit window ("5h", "7d"), each a mini progress bar filled to the window's live
+/// percent and colored by its own pressure. The icon is regenerated whenever the
+/// limits change, so the taskbar icon IS the live indicator.
 /// </summary>
-internal static class OverlayIconFactory
+internal static class UsageIconFactory
 {
-    private static System.Drawing.Color StateColor(UsagePressureState state) => state switch
+    internal static System.Drawing.Color StateColor(UsagePressureState state) => state switch
     {
         UsagePressureState.High => System.Drawing.Color.FromArgb(0xC4, 0x2B, 0x1C),
         UsagePressureState.Warning => System.Drawing.Color.FromArgb(0xB4, 0x82, 0x00),
         _ => System.Drawing.Color.FromArgb(0x1B, 0x7F, 0x4D),
     };
 
-    internal static IntPtr Create(int fivePercent, UsagePressureState fiveState, int? sevenPercent, UsagePressureState? sevenState)
+    internal static UsagePressureState StateForFraction(double fraction) => fraction switch
+    {
+        >= UsagePressure.HighThreshold => UsagePressureState.High,
+        >= UsagePressure.WarningThreshold => UsagePressureState.Warning,
+        _ => UsagePressureState.Ok,
+    };
+
+    /// <summary>Rows are rendered top-to-bottom for whichever windows have data.</summary>
+    internal static IntPtr Create(int? fivePercent, UsagePressureState? fiveState, int? sevenPercent, UsagePressureState? sevenState)
     {
         using var bmp = new System.Drawing.Bitmap(32, 32);
         using (var g = System.Drawing.Graphics.FromImage(bmp))
@@ -187,7 +120,6 @@ internal static class OverlayIconFactory
             g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
 
-            // Dark chip so the colored bars read on both light and dark taskbars.
             using var path = new System.Drawing.Drawing2D.GraphicsPath();
             var rect = new System.Drawing.Rectangle(0, 0, 31, 31);
             const int r = 7;
@@ -196,15 +128,31 @@ internal static class OverlayIconFactory
             path.AddArc(rect.Right - r * 2, rect.Bottom - r * 2, r * 2, r * 2, 0, 90);
             path.AddArc(rect.X, rect.Bottom - r * 2, r * 2, r * 2, 90, 90);
             path.CloseFigure();
-            using (var bg = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(0xE0, 0x1C, 0x1C, 0x1C)))
+            using (var bg = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(0xE6, 0x1C, 0x1C, 0x1C)))
             {
                 g.FillPath(bg, path);
             }
+            // Outline keeps the chip visible on dark taskbars.
+            using (var outline = new System.Drawing.Pen(System.Drawing.Color.FromArgb(0xB3, 0xFF, 0xFF, 0xFF), 1.4f))
+            {
+                g.DrawPath(outline, path);
+            }
 
-            var single = sevenPercent is null;
-            DrawRow(g, "5h", fivePercent, StateColor(fiveState), single ? 12 : 3, single ? 26 : 13);
-            if (sevenPercent is { } sp && sevenState is { } ss)
-                DrawRow(g, "7d", sp, StateColor(ss), 3, 18);
+            var rows = new List<(string Label, int Percent, UsagePressureState State)>(2);
+            if (fivePercent is { } fp && fiveState is { } fs) rows.Add(("5h", fp, fs));
+            if (sevenPercent is { } sp && sevenState is { } ss) rows.Add(("7d", sp, ss));
+
+            var single = rows.Count == 1;
+            for (var i = 0; i < rows.Count; i++)
+            {
+                var (y, barY) = (single, rows.Count) switch
+                {
+                    (true, _) => (12, 14),
+                    (_, 2) => (i == 0 ? (3, 5) : (18, 20)),
+                    _ => (3, 5),
+                };
+                DrawRow(g, rows[i].Label, rows[i].Percent, StateColor(rows[i].State), y, barY);
+            }
         }
         return bmp.GetHicon();
     }
