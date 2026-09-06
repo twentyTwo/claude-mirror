@@ -11,7 +11,8 @@ public static class Aggregator
         CostEstimator cost,
         string? userRateLimitTier = null,
         string? organizationRateLimitTier = null,
-        TimeZoneInfo? timeZone = null)
+        TimeZoneInfo? timeZone = null,
+        RateLimitInfo? rateLimits = null)
     {
         timeZone ??= TimeZoneInfo.Local;
         var daily = new Dictionary<DateTime, List<UsageRecord>>();
@@ -89,7 +90,8 @@ public static class Aggregator
             TotalEstimatedCostUsd: grand.Cost,
             HasUnknownCost: grand.Unknown,
             UserRateLimitTier: userRateLimitTier,
-            OrganizationRateLimitTier: organizationRateLimitTier);
+            OrganizationRateLimitTier: organizationRateLimitTier,
+            RateLimits: rateLimits);
     }
 
     private static WindowUsage Window(IReadOnlyList<UsageRecord> records, DateTimeOffset from, string label, CostEstimator cost)

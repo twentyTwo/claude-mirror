@@ -25,9 +25,13 @@ public sealed class AnalysisEngine
         var home = Path.GetDirectoryName(ClaudeDirectory.TrimEnd(Path.DirectorySeparatorChar))
             ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         var (userTier, orgTier) = Aggregator.ReadRateLimitTiers(home);
-        return Aggregator.Build(records, now.Value, Cost, userTier, orgTier);
+        var rateLimits = RateLimitReader.Read(home);
+        return Aggregator.Build(records, now.Value, Cost, userTier, orgTier, rateLimits: rateLimits);
     }
 
+    /// <summary>Real cached limits when available; otherwise the user's token budgets.</summary>
     public UsagePressure Pressure(UsageSnapshot snapshot) =>
-        UsagePressure.Evaluate(snapshot.FiveHourWindow, snapshot.SevenDayWindow, Settings.FiveHourTokenBudget, Settings.WeeklyTokenBudget);
+        snapshot.RateLimits is { } rl
+            ? UsagePressure.FromRateLimits(rl)
+            : UsagePressure.Evaluate(snapshot.FiveHourWindow, snapshot.SevenDayWindow, Settings.FiveHourTokenBudget, Settings.WeeklyTokenBudget);
 }

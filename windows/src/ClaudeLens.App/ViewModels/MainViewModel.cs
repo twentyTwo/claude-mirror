@@ -1,0 +1,260 @@
+using System.Collections.ObjectModel;
+using ClaudeLens.Core;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using LiveChartsCore;
+using LiveChartsCore.Kernel.Sketches;
+using LiveChartsCore.SkiaSharpView;
+using LiveChartsCore.SkiaSharpView.Painting;
+using Microsoft.UI.Dispatching;
+using Microsoft.UI.Xaml.Media;
+using SkiaSharp;
+
+namespace ClaudeLens.App.ViewModels;
+
+public sealed record ProjectRow(string Name, string Tokens, string Cost, string Sessions, string LastUsed, string FullPath);
+public sealed record ModelRow(string Model, string Tokens, string Cost, string Share);
+public sealed record SessionRow(string SessionShort, string Project, string Started, string Messages, string Tokens, string Cost);
+
+public partial class MainViewModel : ObservableObject
+{
+    private static readonly SolidColorBrush OkBrush = NewBrush(0xFF, 0x1B, 0x7F, 0x4D);
+    private static readonly SolidColorBrush WarningBrush = NewBrush(0xFF, 0xB4, 0x82, 0x00);
+    private static readonly SolidColorBrush HighBrush = NewBrush(0xFF, 0xC4, 0x2B, 0x1C);
+    private static readonly SolidColorBrush UnknownBrush = NewBrush(0xFF, 0x64, 0x64, 0x64);
+
+    private readonly AnalysisEngine _engine;
+    private readonly DispatcherQueueTimer _timer;
+
+    [ObservableProperty] public partial bool IsLoading { get; private set; } = true;
+    [ObservableProperty] public partial string AsOfText { get; private set; } = "Loading…";
+    [ObservableProperty] public partial string FiveHourTokens { get; private set; } = "–";
+    [ObservableProperty] public partial string FiveHourDetail { get; private set; } = "";
+    [ObservableProperty] public partial string FiveHourBudgetText { get; private set; } = "no budget set";
+    [ObservableProperty] public partial string SevenDayTokens { get; private set; } = "–";
+    [ObservableProperty] public partial string SevenDayDetail { get; private set; } = "";
+    [ObservableProperty] public partial string SevenDayBudgetText { get; private set; } = "no budget set";
+    [ObservableProperty] public partial string TotalTokensText { get; private set; } = "–";
+    [ObservableProperty] public partial string TotalDetail { get; private set; } = "";
+    [ObservableProperty] public partial string TotalCostText { get; private set; } = "–";
+    [ObservableProperty] public partial string PressureText { get; private set; } = "";
+    [ObservableProperty] public partial Brush PressureBrush { get; private set; } = UnknownBrush;
+    [ObservableProperty] public partial string WindowTitle { get; private set; } = "Claude Lens";
+    [ObservableProperty] public partial string TierText { get; private set; } = "";
+    [ObservableProperty] public partial string DataSourceText { get; private set; } = "";
+    [ObservableProperty] public partial string LimitsSourceText { get; private set; } = "";
+    [ObservableProperty] public partial ISeries[] DailySeries { get; private set; } = Array.Empty<ISeries>();
+    [ObservableProperty] public partial ICartesianAxis[] DailyXAxes { get; private set; } = Array.Empty<ICartesianAxis>();
+    [ObservableProperty] public partial ICartesianAxis[] DailyYAxes { get; private set; } = Array.Empty<ICartesianAxis>();
+    [ObservableProperty] public partial IReadOnlyList<ProjectRow> Projects { get; private set; } = Array.Empty<ProjectRow>();
+    [ObservableProperty] public partial IReadOnlyList<ModelRow> Models { get; private set; } = Array.Empty<ModelRow>();
+    [ObservableProperty] public partial IReadOnlyList<SessionRow> Sessions { get; private set; } = Array.Empty<SessionRow>();
+
+    /// <summary>Editable copies for the Limits page NumberBoxes, in millions of tokens.</summary>
+    [ObservableProperty] public partial double Budget5hMillions { get; set; }
+    [ObservableProperty] public partial double BudgetWeekMillions { get; set; }
+
+    public UsagePressure? LastPressure { get; private set; }
+
+    public MainViewModel(DispatcherQueue dispatcher)
+    {
+        _engine = new AnalysisEngine();
+        Budget5hMillions = _engine.Settings.FiveHourTokenBudget / 1_000_000.0;
+        BudgetWeekMillions = _engine.Settings.WeeklyTokenBudget / 1_000_000.0;
+        DataSourceText = $"Data source: {_engine.ClaudeDirectory}";
+
+        _timer = dispatcher.CreateTimer();
+        _timer.Interval = TimeSpan.FromSeconds(60);
+        _timer.Tick += async (_, _) =>
+        {
+            if (!IsLoading) await RefreshAsync();
+        };
+        _timer.Start();
+    }
+
+    [RelayCommand]
+    public async Task RefreshAsync()
+    {
+        IsLoading = true;
+        try
+        {
+            var snapshot = await Task.Run(() => _engine.Analyze());
+            var pressure = _engine.Pressure(snapshot);
+            ApplySnapshot(snapshot, pressure);
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    [RelayCommand]
+    public async Task SaveBudgetsAsync()
+    {
+        _engine.Settings.FiveHourTokenBudget = (long)(Math.Max(0, Budget5hMillions) * 1_000_000);
+        _engine.Settings.WeeklyTokenBudget = (long)(Math.Max(0, BudgetWeekMillions) * 1_000_000);
+        _engine.Settings.Save();
+        await RefreshAsync();
+    }
+
+    private void ApplySnapshot(UsageSnapshot s, UsagePressure p)
+    {
+        LastPressure = p;
+        AsOfText = $"as of {s.AsOf.LocalDateTime:HH:mm:ss}";
+
+        FiveHourTokens = Formatting.CompactTokens(s.FiveHourWindow.Totals.Total);
+        FiveHourDetail = Detail(s.FiveHourWindow.Totals, s.FiveHourWindow.EstimatedCostUsd, s.FiveHourWindow.HasUnknownCost);
+
+        SevenDayTokens = Formatting.CompactTokens(s.SevenDayWindow.Totals.Total);
+        SevenDayDetail = Detail(s.SevenDayWindow.Totals, s.SevenDayWindow.EstimatedCostUsd, s.SevenDayWindow.HasUnknownCost);
+
+        TotalTokensText = Formatting.CompactTokens(s.GrandTotal.Total);
+        TotalDetail = Detail(s.GrandTotal, s.TotalEstimatedCostUsd, s.HasUnknownCost);
+        TotalCostText = s.HasUnknownCost
+            ? $"{Formatting.CompactUsd(s.TotalEstimatedCostUsd)}+ (some models unpriced)"
+            : Formatting.CompactUsd(s.TotalEstimatedCostUsd);
+
+        var rl = s.RateLimits;
+        var live = rl is not null;
+        LimitsSourceText = live
+            ? $"Live limits from Claude Code (cached {Age(rl!.FetchedAt, s.AsOf)} ago)"
+            : "No cached rate limits found — using token budgets";
+
+        if (live)
+        {
+            FiveHourBudgetText = rl!.FiveHour is { } fh
+                ? $"{fh.UtilizationPercent?.ToString() ?? "?"}% · resets {ResetText(fh.ResetsAt, s.AsOf)}"
+                : "no 5-hour data";
+            SevenDayBudgetText = rl.SevenDay is { } sd
+                ? $"{sd.UtilizationPercent?.ToString() ?? "?"}% · resets {ResetText(sd.ResetsAt, s.AsOf)}"
+                : "no weekly data";
+        }
+        else
+        {
+            FiveHourBudgetText = BudgetText(p.FiveHourFraction, _engine.Settings.FiveHourTokenBudget);
+            SevenDayBudgetText = BudgetText(p.WeeklyFraction, _engine.Settings.WeeklyTokenBudget);
+        }
+
+        TierText = $"Plan tier: {s.UserRateLimitTier ?? s.OrganizationRateLimitTier ?? "unknown"}";
+
+        PressureBrush = p.State switch
+        {
+            UsagePressureState.High => HighBrush,
+            UsagePressureState.Warning => WarningBrush,
+            UsagePressureState.Ok => OkBrush,
+            _ => UnknownBrush,
+        };
+        var parts = new List<string>(2);
+        if (p.FiveHourFraction is { } five) parts.Add($"5h {five:P0}");
+        if (p.WeeklyFraction is { } week) parts.Add($"7d {week:P0}");
+        PressureText = parts.Count > 0 ? string.Join("  ·  ", parts) : "set budgets in Limits";
+
+        WindowTitle = live
+            ? $"Claude Lens — {rl!.DrivingPercent}% of {LimitKindLabel(rl.DrivingLimit?.Kind)}"
+            : p.WeeklyFraction is { } weekPct
+                ? $"Claude Lens — {weekPct:P0} of weekly budget"
+                : p.FiveHourFraction is { } fivePct ? $"Claude Lens — {fivePct:P0} of 5h budget" : "Claude Lens";
+
+        BuildChart(s);
+        Projects = s.Projects.Select(pr => new ProjectRow(
+            pr.DisplayName,
+            Formatting.CompactTokens(pr.Totals.Total),
+            pr.HasUnknownCost ? "n/a" : Formatting.CompactUsd(pr.EstimatedCostUsd),
+            pr.Sessions.ToString(),
+            pr.LastUsed.LocalDateTime.ToString("yyyy-MM-dd HH:mm"),
+            pr.FullPath)).ToList();
+
+        var grandTotal = Math.Max(1, s.Models.Sum(m => m.Totals.Total));
+        Models = s.Models
+            .Where(m => !m.Model.StartsWith('<') && m.Totals.Total > 0)
+            .Select(m => new ModelRow(
+                m.Model,
+                Formatting.CompactTokens(m.Totals.Total),
+                m.HasUnknownCost ? "n/a" : Formatting.CompactUsd(m.EstimatedCostUsd),
+                $"{(double)m.Totals.Total / grandTotal:P0}"))
+            .ToList();
+
+        Sessions = s.Sessions.Select(ss => new SessionRow(
+            ss.SessionId.Length > 8 ? ss.SessionId[..8] : ss.SessionId,
+            ss.ProjectDisplayName,
+            ss.StartedAt.LocalDateTime.ToString("yyyy-MM-dd HH:mm"),
+            ss.Messages.ToString(),
+            Formatting.CompactTokens(ss.Totals.Total),
+            ss.HasUnknownCost ? "n/a" : Formatting.CompactUsd(ss.EstimatedCostUsd))).ToList();
+    }
+
+    private static string Detail(UsageTotals t, double cost, bool unknown) =>
+        $"in {Formatting.CompactTokens(t.Input)} · out {Formatting.CompactTokens(t.Output)} · " +
+        $"cache w {Formatting.CompactTokens(t.CacheCreation)} · cache r {Formatting.CompactTokens(t.CacheRead)} · " +
+        $"~{(unknown ? cost.ToString("N2") + "+" : Formatting.CompactUsd(cost))}";
+
+    private static string BudgetText(double? fraction, long budget) =>
+        budget > 0 && fraction is { } f
+            ? $"{f:P0} of {Formatting.CompactTokens(budget)} budget"
+            : "no budget set";
+
+    private static string LimitKindLabel(string? kind) => kind switch
+    {
+        "session" => "5-hour limit",
+        "weekly_all" => "weekly limit",
+        null or "" => "usage limit",
+        _ => kind + " limit",
+    };
+
+    private static string Age(DateTimeOffset fetchedAt, DateTimeOffset now)
+    {
+        var age = now - fetchedAt;
+        return age.TotalMinutes < 1 ? "just now"
+            : age.TotalHours < 1 ? $"{(int)age.TotalMinutes}m"
+            : age.TotalDays < 1 ? $"{(int)age.TotalHours}h {(int)age.Minutes}m"
+            : $"{(int)age.TotalDays}d";
+    }
+
+    private static string ResetText(DateTimeOffset? resetsAt, DateTimeOffset now)
+    {
+        if (resetsAt is null) return "—";
+        var left = resetsAt.Value - now;
+        return left <= TimeSpan.Zero
+            ? resetsAt.Value.LocalDateTime.ToString("HH:mm")
+            : $"{resetsAt.Value.LocalDateTime:HH:mm} (in {(int)left.TotalHours}h {left.Minutes:D2}m)";
+    }
+
+    private void BuildChart(UsageSnapshot s)
+    {
+        var last30 = s.Daily.TakeLast(30).ToList();
+        var labels = last30.Select(d => d.Date.ToString("MM/dd")).ToArray();
+        var values = last30.Select(d => (double)d.Totals.Total).ToArray();
+
+        DailySeries = new ISeries[]
+        {
+            new ColumnSeries<double>
+            {
+                Values = values,
+                Name = "Tokens",
+                Fill = new SolidColorPaint(new SKColor(0x5B, 0x9B, 0xD5, 0xFF)),
+                MaxBarWidth = 24,
+            },
+        };
+        DailyXAxes = new ICartesianAxis[]
+        {
+            new Axis
+            {
+                Labels = labels,
+                TextSize = 11,
+                LabelsRotation = 60,
+            },
+        };
+        DailyYAxes = new ICartesianAxis[]
+        {
+            new Axis
+            {
+                TextSize = 11,
+                Labeler = v => Formatting.CompactTokens((long)v),
+                MinLimit = 0,
+            },
+        };
+    }
+
+    private static SolidColorBrush NewBrush(byte a, byte r, byte g, byte b) =>
+        new(Microsoft.UI.ColorHelper.FromArgb(a, r, g, b));
+}

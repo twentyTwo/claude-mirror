@@ -50,16 +50,33 @@ data. Models missing from the table show token totals but no cost.
 
 ## Rate limits
 
-Claude Code does not persist the live rate-limit percentage shown by `/usage`
-— that value comes from Anthropic servers. `~/.claude.json` stores only
-`userRateLimitTier` / `organizationRateLimitTier` (tier names), which Claude
-Lens displays as context. The app instead computes, from local transcripts:
+Claude Code fetches the real rate-limit state (the numbers behind `/usage`) from
+Anthropic's API and **caches it locally** in `~/.claude.json` under
+`cachedUsageUtilization`:
 
-- **5-hour window**: total tokens from records with `timestamp >= now - 5h`
-- **7-day window**: total tokens from records with `timestamp >= now - 7d`
+```
+cachedUsageUtilization: {
+  fetchedAtMs: <epoch ms when Claude Code last refreshed it>,
+  utilization: {
+    five_hour:  { utilization: <percent>, resets_at: <ISO-8601>, limit_dollars, used_dollars, remaining_dollars, locked_reason },
+    seven_day:  { utilization: <percent>, resets_at: <ISO-8601>, ... },
+    limits: [ { kind: "session"|"weekly_all"|..., percent, severity: "normal"|"warning"|"critical"|..., resets_at, is_active }, ... ],
+    spend: { ... usage-credit info ... }
+  }
+}
+```
 
-and compares them against **user-configured budgets** to drive the taskbar
-progress indicator (green → yellow ~70% → red ~90%).
+Claude Lens reads this cache (no API calls, no credentials). The driving limit
+is the `limits[]` entry with `is_active: true`, falling back to the highest
+percent. The cache refreshes whenever Claude Code runs, so the app displays the
+cache age. Anthropic plans have a 5-hour session limit and a 7-day weekly limit
+(there is no daily limit).
+
+For machines without this cache, the app falls back to comparing local
+transcript tokens in the same two windows against user-configured budgets.
+
+`~/.claude.json` also stores `oauthAccount.userRateLimitTier` /
+`oauthAccount.organizationRateLimitTier` (tier names), shown as context.
 
 ## Fixtures
 

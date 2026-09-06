@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Page
+    x:Class="ClaudeLens.App.Pages.ProjectsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <Grid Padding="24,16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <TextBlock Text="Projects" Style="{StaticResource TitleTextBlockStyle}" />
+        <Grid Grid.Row="1" Padding="12,8" ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="2*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="Project" Style="{StaticResource HeaderRowText}" Grid.Column="0" />
+            <TextBlock Text="Tokens" Style="{StaticResource HeaderRowText}" Grid.Column="1" />
+            <TextBlock Text="Est. cost" Style="{StaticResource HeaderRowText}" Grid.Column="2" />
+            <TextBlock Text="Sessions" Style="{StaticResource HeaderRowText}" Grid.Column="3" />
+            <TextBlock Text="Last used" Style="{StaticResource HeaderRowText}" Grid.Column="4" />
+        </Grid>
+
+        <ListView Grid.Row="2" ItemsSource="{x:Bind Vm.Projects, Mode=OneWay}" SelectionMode="None">
+            <ListView.ItemContainerStyle>
+                <Style TargetType="ListViewItem">
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                    <Setter Property="Padding" Value="12,6" />
+                </Style>
+            </ListView.ItemContainerStyle>
+            <ListView.ItemTemplate>
+                <DataTemplate x:DataType="vm:ProjectRow" xmlns:vm="using:ClaudeLens.App.ViewModels">
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="2*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" ToolTipService.ToolTip="{x:Bind FullPath}">
+                            <TextBlock Text="{x:Bind Name}" Style="{StaticResource RowText}" />
+                            <TextBlock Text="{x:Bind FullPath}" Style="{StaticResource MetricDetail}" TextTrimming="CharacterEllipsis" MaxWidth="420" />
+                        </StackPanel>
+                        <TextBlock Text="{x:Bind Tokens}" Style="{StaticResource RowText}" Grid.Column="1" />
+                        <TextBlock Text="{x:Bind Cost}" Style="{StaticResource RowText}" Grid.Column="2" />
+                        <TextBlock Text="{x:Bind Sessions}" Style="{StaticResource RowText}" Grid.Column="3" />
+                        <TextBlock Text="{x:Bind LastUsed}" Style="{StaticResource RowText}" Grid.Column="4" />
+                    </Grid>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+    </Grid>
+</Page>

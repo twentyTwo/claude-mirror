@@ -66,7 +66,8 @@ public sealed record UsageSnapshot(
     double TotalEstimatedCostUsd,
     bool HasUnknownCost,
     string? UserRateLimitTier,
-    string? OrganizationRateLimitTier);
+    string? OrganizationRateLimitTier,
+    RateLimitInfo? RateLimits);
 
 public enum UsagePressureState { Unknown = 0, Ok = 1, Warning = 2, High = 3 }
 
@@ -80,18 +81,37 @@ public sealed record UsagePressure(double? FiveHourFraction, double? WeeklyFract
     {
         double? five = fiveHourBudget > 0 ? Math.Min(1.0, (double)fiveHour.Totals.Total / fiveHourBudget) : null;
         double? week = weeklyBudget > 0 ? Math.Min(1.0, (double)sevenDay.Totals.Total / weeklyBudget) : null;
+        return FromFractions(five, week, severity: null);
+    }
 
+    /// <summary>Pressure from Claude Code's real cached rate limits (percent + severity).</summary>
+    public static UsagePressure FromRateLimits(RateLimitInfo info)
+    {
+        double? five = info.FiveHour?.UtilizationPercent is { } f ? Math.Min(1.0, f / 100.0) : null;
+        double? week = info.SevenDay?.UtilizationPercent is { } w ? Math.Min(1.0, w / 100.0) : null;
+        return FromFractions(five, week, info.DrivingLimit?.Severity);
+    }
+
+    private static UsagePressure FromFractions(double? five, double? week, string? severity)
+    {
         var state = UsagePressureState.Unknown;
         foreach (var f in new[] { five, week })
         {
-            if (f is null) continue;
-            var s = f >= HighThreshold ? UsagePressureState.High
-                : f >= WarningThreshold ? UsagePressureState.Warning
-                : UsagePressureState.Ok;
+            if (f is not double fv) continue;
+            var s = SeverityState(severity, fv);
             if (s > state) state = s;
         }
         return new UsagePressure(five, week, state);
     }
+
+    private static UsagePressureState SeverityState(string? severity, double fraction) => severity switch
+    {
+        "critical" or "locked" => UsagePressureState.High,
+        "warning" => UsagePressureState.Warning,
+        _ => fraction >= HighThreshold ? UsagePressureState.High
+            : fraction >= WarningThreshold ? UsagePressureState.Warning
+            : UsagePressureState.Ok,
+    };
 }
 
 public static class Formatting
