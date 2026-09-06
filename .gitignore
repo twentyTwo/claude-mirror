@@ -1,0 +1,20 @@
+# .NET
+bin/
+obj/
+*.user
+.vs/
+artifacts/
+TestResults/
+
+# Rider / VS Code
+.idea/
+.vscode/
+
+# macOS
+.DS_Store
+xcuserdata/
+*.xcuserstate
+build/
+
+# Node (if any tooling later)
+node_modules/

@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "ClaudeLens.App (Package)": {
+      "commandName": "MsixPackage"
+    },
+    "ClaudeLens.App (Unpackaged)": {
+      "commandName": "Project"
+    }
+  }
+}
