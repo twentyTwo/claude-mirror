@@ -1,0 +1,114 @@
+using System.Globalization;
+
+namespace ClaudeLens.Core;
+
+/// <summary>One billable assistant response extracted from a transcript line.</summary>
+public sealed record UsageRecord(
+    DateTimeOffset Timestamp,
+    string SessionId,
+    string Uuid,
+    string? SessionCwd,
+    string ProjectFolder,
+    string Model,
+    long InputTokens,
+    long OutputTokens,
+    long CacheCreationTokens,
+    long CacheReadTokens)
+{
+    public long TotalTokens => InputTokens + OutputTokens + CacheCreationTokens + CacheReadTokens;
+}
+
+/// <summary>Aggregated token counters. Totals include cache traffic.</summary>
+public sealed record UsageTotals(long Input, long Output, long CacheCreation, long CacheRead)
+{
+    public long Total => Input + Output + CacheCreation + CacheRead;
+    public static UsageTotals operator +(UsageTotals a, UsageTotals b) =>
+        new(a.Input + b.Input, a.Output + b.Output, a.CacheCreation + b.CacheCreation, a.CacheRead + b.CacheRead);
+    public static readonly UsageTotals Zero = new(0, 0, 0, 0);
+}
+
+public sealed record DailyUsage(DateTime Date, UsageTotals Totals, double EstimatedCostUsd, bool HasUnknownCost);
+
+public sealed record ProjectUsage(
+    string DisplayName,
+    string FullPath,
+    UsageTotals Totals,
+    double EstimatedCostUsd,
+    bool HasUnknownCost,
+    int Sessions,
+    DateTimeOffset LastUsed);
+
+public sealed record ModelUsage(string Model, UsageTotals Totals, double EstimatedCostUsd, bool HasUnknownCost);
+
+public sealed record SessionSummary(
+    string SessionId,
+    string ProjectDisplayName,
+    DateTimeOffset StartedAt,
+    DateTimeOffset EndedAt,
+    int Messages,
+    UsageTotals Totals,
+    double EstimatedCostUsd,
+    bool HasUnknownCost);
+
+/// <summary>Token usage inside a rolling window ending at "now" (5-hour or 7-day).</summary>
+public sealed record WindowUsage(string Label, DateTimeOffset WindowStart, UsageTotals Totals, double EstimatedCostUsd, bool HasUnknownCost);
+
+public sealed record UsageSnapshot(
+    DateTimeOffset AsOf,
+    IReadOnlyList<UsageRecord> Records,
+    IReadOnlyList<DailyUsage> Daily,
+    IReadOnlyList<ProjectUsage> Projects,
+    IReadOnlyList<ModelUsage> Models,
+    IReadOnlyList<SessionSummary> Sessions,
+    WindowUsage FiveHourWindow,
+    WindowUsage SevenDayWindow,
+    UsageTotals GrandTotal,
+    double TotalEstimatedCostUsd,
+    bool HasUnknownCost,
+    string? UserRateLimitTier,
+    string? OrganizationRateLimitTier);
+
+public enum UsagePressureState { Unknown = 0, Ok = 1, Warning = 2, High = 3 }
+
+/// <summary>Fraction of budget consumed per window (null = no budget configured) plus the worst-case state.</summary>
+public sealed record UsagePressure(double? FiveHourFraction, double? WeeklyFraction, UsagePressureState State)
+{
+    public const double WarningThreshold = 0.70;
+    public const double HighThreshold = 0.90;
+
+    public static UsagePressure Evaluate(WindowUsage fiveHour, WindowUsage sevenDay, long fiveHourBudget, long weeklyBudget)
+    {
+        double? five = fiveHourBudget > 0 ? Math.Min(1.0, (double)fiveHour.Totals.Total / fiveHourBudget) : null;
+        double? week = weeklyBudget > 0 ? Math.Min(1.0, (double)sevenDay.Totals.Total / weeklyBudget) : null;
+
+        var state = UsagePressureState.Unknown;
+        foreach (var f in new[] { five, week })
+        {
+            if (f is null) continue;
+            var s = f >= HighThreshold ? UsagePressureState.High
+                : f >= WarningThreshold ? UsagePressureState.Warning
+                : UsagePressureState.Ok;
+            if (s > state) state = s;
+        }
+        return new UsagePressure(five, week, state);
+    }
+}
+
+public static class Formatting
+{
+    public static string CompactTokens(long tokens) => tokens switch
+    {
+        >= 1_000_000_000 => (tokens / 1_000_000_000.0).ToString("0.#", CultureInfo.InvariantCulture) + "B",
+        >= 1_000_000 => (tokens / 1_000_000.0).ToString("0.#", CultureInfo.InvariantCulture) + "M",
+        >= 1_000 => (tokens / 1_000.0).ToString("0.#", CultureInfo.InvariantCulture) + "K",
+        _ => tokens.ToString(CultureInfo.InvariantCulture),
+    };
+
+    public static string CompactUsd(double usd) => usd switch
+    {
+        >= 1000 => "$" + usd.ToString("N0", CultureInfo.InvariantCulture),
+        >= 10 => "$" + usd.ToString("N1", CultureInfo.InvariantCulture),
+        >= 1 => "$" + usd.ToString("N2", CultureInfo.InvariantCulture),
+        _ => "$" + usd.ToString("N3", CultureInfo.InvariantCulture),
+    };
+}
