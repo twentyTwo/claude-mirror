@@ -187,8 +187,8 @@ internal static class OverlayIconFactory
                 g.FillPath(bg, path);
             }
 
-            // Auto-fit the number to the badge width so it is as large as possible.
-            var text = percent.ToString();
+            // Auto-fit "24%" to the badge width so it is as large as possible.
+            var text = $"{percent}%";
             System.Drawing.Font font;
             var size = 30f;
             while (true)
