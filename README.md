@@ -1,0 +1,88 @@
+# Claude Lens
+
+A native Windows (WinUI 3) desktop app that shows your **Claude Code usage**: real
+rate-limit status (5-hour and weekly windows, straight from Claude Code's own cache),
+token usage per day / project / model / session, and estimated cost — with a colored
+usage indicator drawn directly on the **taskbar button** (green → yellow → red).
+
+A macOS (SwiftUI) sibling app is planned; `macos/` currently holds only a parked
+skeleton (package manifest + pricing table).
+
+## Quick start (Windows)
+
+Prerequisites: [.NET SDK 10](https://dotnet.microsoft.com/download) (or VS 2022 with
+the Windows App SDK workload) on Windows 10 17763+ / Windows 11.
+
+```powershell
+# run the app
+dotnet run --project windows/src/ClaudeLens.App
+
+# run the tests (43)
+dotnet test windows/tests/ClaudeLens.Core.Tests
+
+# quick CLI summary of your usage (same engine as the app)
+dotnet run --project windows/tools/ClaudeLens.Cli
+```
+
+`dotnet run` launches the app unpackaged-with-identity (debug). Closing the window
+exits the app; pin it to the taskbar for one-click access. The window auto-refreshes
+every 60 seconds.
+
+## What it shows
+
+- **Dashboard** — last-5-hours and last-7-days windows with the *real* utilization
+  percent and reset times, all-time totals, estimated cost, and a 30-day daily chart.
+- **Projects / Models / Sessions** — usage broken down per working directory, per
+  model, and per conversation session.
+- **Limits** — the live rate-limit numbers, where they come from, and optional token
+  budgets used only as a fallback.
+
+### The taskbar indicator
+
+The taskbar button itself carries a progress overlay reflecting the **driving limit**
+(the active 5-hour window, else weekly): green under 70%, yellow to 90%, red beyond —
+or whatever severity Anthropic reports. The window title mirrors it, e.g.
+`Claude Lens — 24% of 5-hour limit`, so you see your pressure even with the taskbar
+at default width.
+
+## Where the data comes from
+
+| Data | Source |
+|---|---|
+| Token usage | `~/.claude/projects/<encoded-cwd>/*.jsonl` transcripts (assistant entries with `message.usage`) |
+| Rate limits (5h / weekly, reset times, severity) | `~/.claude.json` → `cachedUsageUtilization` — the same numbers Claude Code's `/usage` shows, cached locally from Anthropic's API; cache age is displayed |
+| Plan tier | `~/.claude.json` → `oauthAccount.*RateLimitTier` |
+| Cost | **Estimates** from a bundled `pricing.json` (USD per 1M tokens, prefix-matched per model). Not billing data; unpriced models show `n/a`. |
+
+Details and edge cases: [docs/data-format.md](docs/data-format.md).
+
+No network calls are made; everything is read from local files.
+
+## Settings
+
+`%LOCALAPPDATA%\ClaudeLens\settings.json`:
+
+- `FiveHourTokenBudget` / `WeeklyTokenBudget` (tokens, `0` = disabled) — fallback
+  pressure only when no rate-limit cache exists.
+- `PricingOverridePath` — path to a custom `pricing.json`.
+
+## Repo layout
+
+```
+docs/data-format.md          # observed Claude Code data formats
+spec/fixtures/               # shared test transcripts (used by tests on both platforms)
+windows/
+  src/ClaudeLens.Core/       # parsing + aggregation engine (no UI)
+  src/ClaudeLens.App/        # WinUI 3 app (taskbar window + taskbar progress overlay)
+  tests/ClaudeLens.Core.Tests/
+  tools/ClaudeLens.Cli/      # console summary
+macos/                       # parked skeleton — Swift package manifest + pricing table
+```
+
+## Status & caveats
+
+- Windows app: working, verified against real data.
+- The transcript JSONL format is unofficial and unversioned; the parser is tolerant
+  and fixture-tested, but Claude Code changes may surface as test failures.
+- Cost figures are estimates from a bundled price table.
+- macOS app: not yet implemented.
