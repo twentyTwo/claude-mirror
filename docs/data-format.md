@@ -66,7 +66,13 @@ cachedUsageUtilization: {
 }
 ```
 
-Claude Lens reads this cache (no API calls, no credentials). The driving limit
+Claude Lens prefers fetching the same payload live from
+`GET https://api.anthropic.com/api/oauth/usage` with `Authorization: Bearer <token>` and
+`anthropic-beta: oauth-2025-04-20`, reusing the OAuth credentials Claude Code stores in
+`~/.claude/.credentials.json` (`claudeAiOauth.accessToken` / `refreshToken`; expired tokens
+are re-read or refreshed via `POST https://console.anthropic.com/v1/oauth/token`). The local
+cache is the fallback when the API is unreachable. Note the live payload writes `utilization`
+as a float and may carry percents only in `limits[]`, so parsers must accept both. The driving limit
 is the `limits[]` entry with `is_active: true`, falling back to the highest
 percent. The cache refreshes whenever Claude Code runs, so the app displays the
 cache age. Anthropic plans have a 5-hour session limit and a 7-day weekly limit

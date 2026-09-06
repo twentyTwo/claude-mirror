@@ -25,6 +25,9 @@ public partial class MainViewModel : ObservableObject
 
     private readonly AnalysisEngine _engine;
     private readonly DispatcherQueueTimer _timer;
+    private RateLimitInfo? _liveLimits;
+    private DateTimeOffset _liveLimitsFetchedAt = DateTimeOffset.MinValue;
+    private string _limitSourceText = "";
 
     [ObservableProperty] public partial bool IsLoading { get; private set; } = true;
     [ObservableProperty] public partial string AsOfText { get; private set; } = "Loading…";
@@ -79,6 +82,32 @@ public partial class MainViewModel : ObservableObject
         try
         {
             var snapshot = await Task.Run(() => _engine.Analyze());
+
+            // Live limits from Anthropic's API (throttled to every 5 minutes);
+            // a fresh live result beats the local Claude Code cache.
+            if (DateTimeOffset.Now - _liveLimitsFetchedAt > TimeSpan.FromMinutes(5))
+            {
+                var live = await _engine.FetchLiveRateLimitsAsync();
+                if (live is not null)
+                {
+                    _liveLimits = live;
+                    _liveLimitsFetchedAt = DateTimeOffset.Now;
+                }
+            }
+            if (_liveLimits is { } liveInfo && DateTimeOffset.Now - _liveLimitsFetchedAt < TimeSpan.FromMinutes(30))
+            {
+                snapshot = snapshot with { RateLimits = liveInfo };
+                _limitSourceText = $"Live from Anthropic API (fetched {Age(_liveLimitsFetchedAt, snapshot.AsOf.LocalDateTime)} ago)";
+            }
+            else if (snapshot.RateLimits is { } cached)
+            {
+                _limitSourceText = $"From Claude Code cache ({Age(cached.FetchedAt, snapshot.AsOf)} old) — live fetch unavailable";
+            }
+            else
+            {
+                _limitSourceText = "No rate limits found — using token budgets";
+            }
+
             var pressure = _engine.Pressure(snapshot);
             ApplySnapshot(snapshot, pressure);
         }
@@ -116,17 +145,20 @@ public partial class MainViewModel : ObservableObject
 
         var rl = s.RateLimits;
         var live = rl is not null;
-        LimitsSourceText = live
-            ? $"Live limits from Claude Code (cached {Age(rl!.FetchedAt, s.AsOf)} ago)"
-            : "No cached rate limits found — using token budgets";
+        LimitsSourceText = _limitSourceText.Length > 0 ? _limitSourceText : (live ? "From Claude Code cache" : "No rate limits found — using token budgets");
 
         if (live)
         {
-            FiveHourBudgetText = rl!.FiveHour is { } fh
-                ? $"{fh.UtilizationPercent?.ToString() ?? "?"}% · resets {ResetText(fh.ResetsAt, s.AsOf)}"
+            var fivePct = rl!.EffectiveFiveHourPercent;
+            var fiveReset = rl.FiveHour?.ResetsAt ?? rl.Limits.FirstOrDefault(l => l.Kind == "session")?.ResetsAt;
+            FiveHourBudgetText = fivePct is { } fp
+                ? $"{fp}% · resets {ResetText(fiveReset, s.AsOf)}"
                 : "no 5-hour data";
-            SevenDayBudgetText = rl.SevenDay is { } sd
-                ? $"{sd.UtilizationPercent?.ToString() ?? "?"}% · resets {ResetText(sd.ResetsAt, s.AsOf)}"
+
+            var weekPct = rl.EffectiveSevenDayPercent;
+            var weekReset = rl.SevenDay?.ResetsAt ?? rl.Limits.FirstOrDefault(l => l.Group == "weekly")?.ResetsAt;
+            SevenDayBudgetText = weekPct is { } wp
+                ? $"{wp}% · resets {ResetText(weekReset, s.AsOf)}"
                 : "no weekly data";
         }
         else
@@ -151,8 +183,8 @@ public partial class MainViewModel : ObservableObject
 
         if (live)
         {
-            var fiveTxt = rl!.FiveHour?.UtilizationPercent is { } fp ? $"5h {fp}%" : null;
-            var weekTxt = rl.SevenDay?.UtilizationPercent is { } wp ? $"7d {wp}%" : null;
+            var fiveTxt = rl!.EffectiveFiveHourPercent is { } fp ? $"5h {fp}%" : null;
+            var weekTxt = rl.EffectiveSevenDayPercent is { } wp ? $"7d {wp}%" : null;
             var parts2 = new[] { fiveTxt, weekTxt }.Where(t => t is not null).ToList();
             WindowTitle = parts2.Count > 0 ? $"Claude Lens — {string.Join(" · ", parts2)}" : "Claude Lens";
         }

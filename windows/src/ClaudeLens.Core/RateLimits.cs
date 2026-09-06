@@ -31,6 +31,16 @@ public sealed record RateLimitInfo(
         ?? Limits.OrderByDescending(l => l.Percent).FirstOrDefault();
 
     public int DrivingPercent => DrivingLimit?.Percent ?? Math.Max(FiveHour?.UtilizationPercent ?? 0, SevenDay?.UtilizationPercent ?? 0);
+
+    /// <summary>5-hour percent: flat window when present, else the session entry of limits[]. The live API writes floats and can null the flat windows.</summary>
+    public int? EffectiveFiveHourPercent =>
+        FiveHour?.UtilizationPercent
+        ?? Limits.FirstOrDefault(l => l.Kind is "session" or "five_hour")?.Percent;
+
+    /// <summary>Weekly percent: flat window when present, else the weekly entry of limits[].</summary>
+    public int? EffectiveSevenDayPercent =>
+        SevenDay?.UtilizationPercent
+        ?? Limits.FirstOrDefault(l => l.Group == "weekly" || l.Kind == "weekly_all")?.Percent;
 }
 
 public static class RateLimitReader
@@ -50,12 +60,28 @@ public static class RateLimitReader
             if (fetchedAt is null) return null;
 
             if (!cached.TryGetProperty("utilization", out var util)) return null;
+            return ParseUtilization(util, fetchedAt.Value);
+        }
+        catch
+        {
+            return null;
+        }
+    }
 
+    /// <summary>
+    /// Parses a utilization object — the payload of api.anthropic.com/api/oauth/usage,
+    /// and the same shape nested under cachedUsageUtilization.utilization.
+    /// </summary>
+    public static RateLimitInfo? ParseUtilization(JsonElement utilization, DateTimeOffset fetchedAt)
+    {
+        if (utilization.ValueKind != JsonValueKind.Object) return null;
+        try
+        {
             return new RateLimitInfo(
-                FetchedAt: fetchedAt.Value,
-                FiveHour: ReadWindow(util, "five_hour"),
-                SevenDay: ReadWindow(util, "seven_day"),
-                Limits: ReadLimits(util));
+                FetchedAt: fetchedAt,
+                FiveHour: ReadWindow(utilization, "five_hour"),
+                SevenDay: ReadWindow(utilization, "seven_day"),
+                Limits: ReadLimits(utilization));
         }
         catch
         {
@@ -98,8 +124,15 @@ public static class RateLimitReader
     private static string? ReadString(JsonElement parent, string name) =>
         parent.TryGetProperty(name, out var el) && el.ValueKind == JsonValueKind.String ? el.GetString() : null;
 
-    private static int? ReadInt(JsonElement parent, string name) =>
-        parent.TryGetProperty(name, out var el) && (el.ValueKind == JsonValueKind.Number && el.TryGetInt32(out var v) || el.ValueKind == JsonValueKind.String && int.TryParse(el.GetString(), out v)) ? v : null;
+    private static int? ReadInt(JsonElement parent, string name)
+    {
+        // The live API writes utilization as a float (12.0) while the local
+        // cache stores an int (12); accept both.
+        if (!parent.TryGetProperty(name, out var el) || el.ValueKind != JsonValueKind.Number) return null;
+        if (el.TryGetInt32(out var i)) return i;
+        if (el.TryGetDouble(out var d)) return (int)Math.Round(d);
+        return null;
+    }
 
     private static double? ReadDouble(JsonElement parent, string name) =>
         parent.TryGetProperty(name, out var el) && el.ValueKind == JsonValueKind.Number && el.TryGetDouble(out var v) ? v : null;

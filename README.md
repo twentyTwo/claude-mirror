@@ -51,13 +51,15 @@ Both limits are visible on the taskbar button itself:
 | Data | Source |
 |---|---|
 | Token usage | `~/.claude/projects/<encoded-cwd>/*.jsonl` transcripts (assistant entries with `message.usage`) |
-| Rate limits (5h / weekly, reset times, severity) | `~/.claude.json` → `cachedUsageUtilization` — the same numbers Claude Code's `/usage` shows, cached locally from Anthropic's API; cache age is displayed |
+| Rate limits (5h / weekly, reset times, severity) | **Live** from `api.anthropic.com/api/oauth/usage` using Claude Code's own OAuth credentials (same as `/usage`), fetched every 5 min; falls back to the `cachedUsageUtilization` cache in `~/.claude.json` when the API is unreachable |
 | Plan tier | `~/.claude.json` → `oauthAccount.*RateLimitTier` |
 | Cost | **Estimates** from a bundled `pricing.json` (USD per 1M tokens, prefix-matched per model). Not billing data; unpriced models show `n/a`. |
 
 Details and edge cases: [docs/data-format.md](docs/data-format.md).
 
-No network calls are made; everything is read from local files.
+Token/cost analysis is fully local. The only network call is the live-limits fetch to
+api.anthropic.com using Claude Code's existing credentials — no separate login, and no
+credentials are ever sent anywhere else.
 
 ## Settings
 

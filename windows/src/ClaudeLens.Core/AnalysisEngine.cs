@@ -34,4 +34,8 @@ public sealed class AnalysisEngine
         snapshot.RateLimits is { } rl
             ? UsagePressure.FromRateLimits(rl)
             : UsagePressure.Evaluate(snapshot.FiveHourWindow, snapshot.SevenDayWindow, Settings.FiveHourTokenBudget, Settings.WeeklyTokenBudget);
+
+    /// <summary>Fetches live limits from Anthropic's OAuth usage endpoint using Claude Code's credentials. Null on any failure.</summary>
+    public Task<RateLimitInfo?> FetchLiveRateLimitsAsync(CancellationToken ct = default) =>
+        new LiveRateLimitClient(ClaudeDirectory).FetchAsync(ct);
 }

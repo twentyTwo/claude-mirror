@@ -87,8 +87,8 @@ public sealed record UsagePressure(double? FiveHourFraction, double? WeeklyFract
     /// <summary>Pressure from Claude Code's real cached rate limits (percent + severity).</summary>
     public static UsagePressure FromRateLimits(RateLimitInfo info)
     {
-        double? five = info.FiveHour?.UtilizationPercent is { } f ? Math.Min(1.0, f / 100.0) : null;
-        double? week = info.SevenDay?.UtilizationPercent is { } w ? Math.Min(1.0, w / 100.0) : null;
+        double? five = info.EffectiveFiveHourPercent is { } f ? Math.Min(1.0, f / 100.0) : null;
+        double? week = info.EffectiveSevenDayPercent is { } w ? Math.Min(1.0, w / 100.0) : null;
         return FromFractions(five, week, info.DrivingLimit?.Severity);
     }
 

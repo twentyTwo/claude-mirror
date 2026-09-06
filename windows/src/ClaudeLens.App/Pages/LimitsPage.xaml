@@ -23,8 +23,9 @@
                     </TextBlock>
                     <TextBlock Text="{x:Bind Vm.LimitsSourceText, Mode=OneWay}" Style="{StaticResource MetricDetail}" />
                     <TextBlock Style="{StaticResource MetricDetail}" TextWrapping="Wrap">
-                        Claude Code fetches these percentages from Anthropic's API and caches them in
-                        ~/.claude.json while it runs. They drive the taskbar indicator and window title.
+                        Claude Lens fetches these numbers live from Anthropic's OAuth usage endpoint using
+                        the credentials Claude Code already stores (no separate login), falling back to the
+                        Claude Code cache in ~/.claude.json when the API is unreachable.
                     </TextBlock>
                 </StackPanel>
             </Border>

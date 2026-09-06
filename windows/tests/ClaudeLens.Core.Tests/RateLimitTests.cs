@@ -88,6 +88,47 @@ public class RateLimitReaderTests : FixtureBase
     }
 
     [Fact]
+    public void ReadsFloatUtilizationAndFallsBackToLimitsArray()
+    {
+        // Shape returned live by api.anthropic.com/api/oauth/usage: floats in
+        // the flat windows, or windows nulled with percents only in limits[].
+        var liveShape = """
+            {
+              "five_hour": { "utilization": 12.0, "resets_at": "2026-09-06T12:40:00Z" },
+              "seven_day": { "utilization": 31.0, "resets_at": "2026-09-11T12:00:00Z" },
+              "limits": [
+                { "kind": "session", "group": "session", "percent": 12, "severity": "normal", "resets_at": "2026-09-06T12:40:00Z", "is_active": false },
+                { "kind": "weekly_all", "group": "weekly", "percent": 31, "severity": "normal", "resets_at": "2026-09-11T12:00:00Z", "is_active": true }
+              ]
+            }
+            """;
+        using var doc1 = System.Text.Json.JsonDocument.Parse(liveShape);
+        var info = RateLimitReader.ParseUtilization(doc1.RootElement, DateTimeOffset.UtcNow);
+
+        Assert.Equal(12, info!.EffectiveFiveHourPercent);
+        Assert.Equal(31, info.EffectiveSevenDayPercent);
+        Assert.Equal(31, info.DrivingPercent); // weekly is the active limit
+
+        // Flat windows absent entirely: percents still resolve from limits[].
+        var noWindows = """
+            {
+              "limits": [
+                { "kind": "session", "group": "session", "percent": 44, "severity": "warning", "is_active": true },
+                { "kind": "weekly_all", "group": "weekly", "percent": 8, "severity": "normal", "is_active": false }
+              ]
+            }
+            """;
+        using var doc2 = System.Text.Json.JsonDocument.Parse(noWindows);
+        var info2 = RateLimitReader.ParseUtilization(doc2.RootElement, DateTimeOffset.UtcNow);
+
+        Assert.Null(info2!.FiveHour);
+        Assert.Equal(44, info2.EffectiveFiveHourPercent);
+        Assert.Equal(8, info2.EffectiveSevenDayPercent);
+        var pressure = UsagePressure.FromRateLimits(info2);
+        Assert.Equal(UsagePressureState.Warning, pressure.State); // severity from the active session limit
+    }
+
+    [Fact]
     public void PressureUsesRealPercentAndSeverity()
     {
         var info = RateLimitReader.Read(TempHomeWithUtilization(SampleJson))!;
