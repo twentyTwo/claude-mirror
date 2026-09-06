@@ -125,7 +125,7 @@ internal sealed class TaskbarProgressService : IDisposable
             return;
         }
 
-        var icon = OverlayIconFactory.Create(label!, percent!.Value, state ?? UsagePressureState.Ok);
+        var icon = OverlayIconFactory.Create(percent!.Value, state ?? UsagePressureState.Ok);
         _taskbar.SetOverlayIcon(_hwnd, icon, $"{label} limit: {percent}%");
         _lastOverlayIcon = icon;
         _lastOverlayKey = key;
@@ -152,10 +152,14 @@ internal static partial class PInvoke
     internal static extern bool DestroyIcon(IntPtr hIcon);
 }
 
-/// <summary>Renders the small round badge (label like "7d" + percent) into an HICON.</summary>
+/// <summary>
+/// Renders the weekly-limit badge into an HICON: a filled rounded square with the
+/// percent as a single large number (battery-style). At taskbar overlay size only
+/// the number fits legibly, so the window/context ("7d") lives in the tooltip.
+/// </summary>
 internal static class OverlayIconFactory
 {
-    internal static IntPtr Create(string label, int percent, UsagePressureState state)
+    internal static IntPtr Create(int percent, UsagePressureState state)
     {
         var back = state switch
         {
@@ -169,19 +173,42 @@ internal static class OverlayIconFactory
         {
             g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+
+            using var path = new System.Drawing.Drawing2D.GraphicsPath();
+            var rect = new System.Drawing.Rectangle(0, 0, 31, 31);
+            const int r = 7;
+            path.AddArc(rect.X, rect.Y, r * 2, r * 2, 180, 90);
+            path.AddArc(rect.Right - r * 2, rect.Y, r * 2, r * 2, 270, 90);
+            path.AddArc(rect.Right - r * 2, rect.Bottom - r * 2, r * 2, r * 2, 0, 90);
+            path.AddArc(rect.X, rect.Bottom - r * 2, r * 2, r * 2, 90, 90);
+            path.CloseFigure();
             using (var bg = new System.Drawing.SolidBrush(back))
             {
-                g.FillEllipse(bg, 0, 0, 31, 31);
+                g.FillPath(bg, path);
             }
-            using var fg = new System.Drawing.SolidBrush(System.Drawing.Color.White);
-            using var labelFont = new System.Drawing.Font("Segoe UI", 8.5f, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Pixel);
-            using var pctFont = new System.Drawing.Font("Segoe UI", 13f, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Pixel);
-            var labelText = label.ToUpperInvariant();
-            var labelSize = g.MeasureString(labelText, labelFont);
-            var pctText = $"{percent}%";
-            var pctSize = g.MeasureString(pctText, pctFont);
-            g.DrawString(labelText, labelFont, fg, (32 - labelSize.Width) / 2f, 1f);
-            g.DrawString(pctText, pctFont, fg, (32 - pctSize.Width) / 2f, 12f);
+
+            // Auto-fit the number to the badge width so it is as large as possible.
+            var text = percent.ToString();
+            System.Drawing.Font font;
+            var size = 30f;
+            while (true)
+            {
+                font = new System.Drawing.Font("Segoe UI", size, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Pixel);
+                if (g.MeasureString(text, font).Width <= 28f || size <= 14f) break;
+                font.Dispose();
+                size -= 2f;
+            }
+
+            using (font)
+            using (var fg = new System.Drawing.SolidBrush(System.Drawing.Color.White))
+            {
+                var format = new System.Drawing.StringFormat
+                {
+                    Alignment = System.Drawing.StringAlignment.Center,
+                    LineAlignment = System.Drawing.StringAlignment.Center,
+                };
+                g.DrawString(text, font, fg, new System.Drawing.RectangleF(0, -1f, 32, 32), format);
+            }
         }
         return bmp.GetHicon();
     }
