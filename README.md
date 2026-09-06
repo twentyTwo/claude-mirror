@@ -39,11 +39,12 @@ every 60 seconds.
 
 ### The taskbar indicator
 
-The taskbar button itself carries a progress overlay reflecting the **driving limit**
-(the active 5-hour window, else weekly): green under 70%, yellow to 90%, red beyond —
-or whatever severity Anthropic reports. The window title mirrors it, e.g.
-`Claude Lens — 24% of 5-hour limit`, so you see your pressure even with the taskbar
-at default width.
+Both limits are visible on the taskbar button itself:
+
+- the **progress bar** carries the 5-hour limit — green under 70%, yellow to 90%, red beyond (or whatever severity Anthropic reports);
+- a small **corner badge** shows the weekly percent (e.g. `7D 24%`), colored by the same rules;
+- the **window title** spells both out — `Claude Lens — 5h 24% · 7d 24%` — visible as the
+  taskbar label (with labels shown) and on hover.
 
 ## Where the data comes from
 

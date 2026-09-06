@@ -149,11 +149,19 @@ public partial class MainViewModel : ObservableObject
         if (p.WeeklyFraction is { } week) parts.Add($"7d {week:P0}");
         PressureText = parts.Count > 0 ? string.Join("  ·  ", parts) : "set budgets in Limits";
 
-        WindowTitle = live
-            ? $"Claude Lens — {rl!.DrivingPercent}% of {LimitKindLabel(rl.DrivingLimit?.Kind)}"
-            : p.WeeklyFraction is { } weekPct
+        if (live)
+        {
+            var fiveTxt = rl!.FiveHour?.UtilizationPercent is { } fp ? $"5h {fp}%" : null;
+            var weekTxt = rl.SevenDay?.UtilizationPercent is { } wp ? $"7d {wp}%" : null;
+            var parts2 = new[] { fiveTxt, weekTxt }.Where(t => t is not null).ToList();
+            WindowTitle = parts2.Count > 0 ? $"Claude Lens — {string.Join(" · ", parts2)}" : "Claude Lens";
+        }
+        else
+        {
+            WindowTitle = p.WeeklyFraction is { } weekPct
                 ? $"Claude Lens — {weekPct:P0} of weekly budget"
                 : p.FiveHourFraction is { } fivePct ? $"Claude Lens — {fivePct:P0} of 5h budget" : "Claude Lens";
+        }
 
         BuildChart(s);
         Projects = s.Projects.Select(pr => new ProjectRow(
@@ -192,14 +200,6 @@ public partial class MainViewModel : ObservableObject
         budget > 0 && fraction is { } f
             ? $"{f:P0} of {Formatting.CompactTokens(budget)} budget"
             : "no budget set";
-
-    private static string LimitKindLabel(string? kind) => kind switch
-    {
-        "session" => "5-hour limit",
-        "weekly_all" => "weekly limit",
-        null or "" => "usage limit",
-        _ => kind + " limit",
-    };
 
     private static string Age(DateTimeOffset fetchedAt, DateTimeOffset now)
     {
