@@ -72,7 +72,7 @@ internal sealed class TaskbarProgressService : IDisposable
         if (fraction is null)
         {
             _taskbar.SetProgressState(_hwnd, TbpFlag.NoProgress);
-            SetOverlay(null, null, null);
+            SetOverlay(null);
             return;
         }
 
@@ -85,18 +85,25 @@ internal sealed class TaskbarProgressService : IDisposable
         _taskbar.SetProgressValue(_hwnd, (ulong)(fraction * 1000), 1000);
         _taskbar.SetProgressState(_hwnd, state);
 
-        // The badge shows the limit that is NOT on the bar: the weekly percent
-        // when the bar carries the 5-hour window. Otherwise the badge is cleared.
-        if (pressure.FiveHourFraction is not null && pressure.WeeklyFraction is not null)
+        // The badge carries both windows as mini bars; the main bar highlights
+        // the driving limit.
+        if (pressure.FiveHourFraction is not null)
         {
-            var pct = (int)Math.Round(pressure.WeeklyFraction.Value * 100);
-            SetOverlay("7d", pct, StateForFraction(pressure.WeeklyFraction.Value));
+            var fivePct = (int)Math.Round(pressure.FiveHourFraction.Value * 100);
+            int? sevenPct = pressure.WeeklyFraction is { } w ? (int)Math.Round(w * 100) : null;
+            SetOverlay(new OverlayData(
+                fivePct,
+                StateForFraction(pressure.FiveHourFraction.Value),
+                sevenPct,
+                sevenPct is null ? null : StateForFraction(pressure.WeeklyFraction!.Value)));
         }
         else
         {
-            SetOverlay(null, null, null);
+            SetOverlay(null);
         }
     }
+
+    private sealed record OverlayData(int FivePercent, UsagePressureState FiveState, int? SevenPercent, UsagePressureState? SevenState);
 
     private static UsagePressureState StateForFraction(double fraction) => fraction switch
     {
@@ -105,11 +112,12 @@ internal sealed class TaskbarProgressService : IDisposable
         _ => UsagePressureState.Ok,
     };
 
-    private void SetOverlay(string? label, int? percent, UsagePressureState? state)
+    private void SetOverlay(OverlayData? data)
     {
         if (_taskbar is null) return;
 
-        var key = label is null || percent is null ? null : $"{label}|{percent}|{state}";
+        var key = data is null ? null
+            : $"{data.FivePercent}|{data.FiveState}|{data.SevenPercent}|{data.SevenState}";
         if (key == _lastOverlayKey) return;
 
         if (_lastOverlayIcon != IntPtr.Zero)
@@ -125,8 +133,12 @@ internal sealed class TaskbarProgressService : IDisposable
             return;
         }
 
-        var icon = OverlayIconFactory.Create(percent!.Value, state ?? UsagePressureState.Ok);
-        _taskbar.SetOverlayIcon(_hwnd, icon, $"{label} limit: {percent}%");
+        var d = data!;
+        var icon = OverlayIconFactory.Create(d.FivePercent, d.FiveState, d.SevenPercent, d.SevenState);
+        var description = d.SevenPercent is { } sp
+            ? $"5h limit: {d.FivePercent}% · 7d limit: {sp}%"
+            : $"5h limit: {d.FivePercent}%";
+        _taskbar.SetOverlayIcon(_hwnd, icon, description);
         _lastOverlayIcon = icon;
         _lastOverlayKey = key;
     }
@@ -135,7 +147,7 @@ internal sealed class TaskbarProgressService : IDisposable
     {
         if (_taskbar is null) return;
         _taskbar.SetProgressState(_hwnd, TbpFlag.NoProgress);
-        SetOverlay(null, null, null);
+        SetOverlay(null);
     }
 
     public void Dispose()
@@ -153,27 +165,29 @@ internal static partial class PInvoke
 }
 
 /// <summary>
-/// Renders the weekly-limit badge into an HICON: a filled rounded square with the
-/// percent as a single large number (battery-style). At taskbar overlay size only
-/// the number fits legibly, so the window/context ("7d") lives in the tooltip.
+/// Renders the taskbar corner badge: a dark chip with one row per limit window
+/// ("5h", "7d"), each a mini progress bar filled to the window's percent and
+/// colored by its own pressure. Bars are filled rectangles so they stay legible
+/// at the small taskbar overlay size where text would not.
 /// </summary>
 internal static class OverlayIconFactory
 {
-    internal static IntPtr Create(int percent, UsagePressureState state)
+    private static System.Drawing.Color StateColor(UsagePressureState state) => state switch
     {
-        var back = state switch
-        {
-            UsagePressureState.High => System.Drawing.Color.FromArgb(0xC4, 0x2B, 0x1C),
-            UsagePressureState.Warning => System.Drawing.Color.FromArgb(0xB4, 0x82, 0x00),
-            _ => System.Drawing.Color.FromArgb(0x1B, 0x7F, 0x4D),
-        };
+        UsagePressureState.High => System.Drawing.Color.FromArgb(0xC4, 0x2B, 0x1C),
+        UsagePressureState.Warning => System.Drawing.Color.FromArgb(0xB4, 0x82, 0x00),
+        _ => System.Drawing.Color.FromArgb(0x1B, 0x7F, 0x4D),
+    };
 
+    internal static IntPtr Create(int fivePercent, UsagePressureState fiveState, int? sevenPercent, UsagePressureState? sevenState)
+    {
         using var bmp = new System.Drawing.Bitmap(32, 32);
         using (var g = System.Drawing.Graphics.FromImage(bmp))
         {
             g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
 
+            // Dark chip so the colored bars read on both light and dark taskbars.
             using var path = new System.Drawing.Drawing2D.GraphicsPath();
             var rect = new System.Drawing.Rectangle(0, 0, 31, 31);
             const int r = 7;
@@ -182,34 +196,33 @@ internal static class OverlayIconFactory
             path.AddArc(rect.Right - r * 2, rect.Bottom - r * 2, r * 2, r * 2, 0, 90);
             path.AddArc(rect.X, rect.Bottom - r * 2, r * 2, r * 2, 90, 90);
             path.CloseFigure();
-            using (var bg = new System.Drawing.SolidBrush(back))
+            using (var bg = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(0xE0, 0x1C, 0x1C, 0x1C)))
             {
                 g.FillPath(bg, path);
             }
 
-            // Auto-fit "24%" to the badge width so it is as large as possible.
-            var text = $"{percent}%";
-            System.Drawing.Font font;
-            var size = 30f;
-            while (true)
-            {
-                font = new System.Drawing.Font("Segoe UI", size, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Pixel);
-                if (g.MeasureString(text, font).Width <= 28f || size <= 14f) break;
-                font.Dispose();
-                size -= 2f;
-            }
-
-            using (font)
-            using (var fg = new System.Drawing.SolidBrush(System.Drawing.Color.White))
-            {
-                var format = new System.Drawing.StringFormat
-                {
-                    Alignment = System.Drawing.StringAlignment.Center,
-                    LineAlignment = System.Drawing.StringAlignment.Center,
-                };
-                g.DrawString(text, font, fg, new System.Drawing.RectangleF(0, -1f, 32, 32), format);
-            }
+            var single = sevenPercent is null;
+            DrawRow(g, "5h", fivePercent, StateColor(fiveState), single ? 12 : 3, single ? 26 : 13);
+            if (sevenPercent is { } sp && sevenState is { } ss)
+                DrawRow(g, "7d", sp, StateColor(ss), 3, 18);
         }
         return bmp.GetHicon();
+    }
+
+    private static void DrawRow(System.Drawing.Graphics g, string label, int percent, System.Drawing.Color fillColor, int y, int barY)
+    {
+        using var labelFont = new System.Drawing.Font("Segoe UI", 8f, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Pixel);
+        using var fg = new System.Drawing.SolidBrush(System.Drawing.Color.White);
+        g.DrawString(label, labelFont, fg, 3f, y);
+
+        // Track from x=13 to x=29 (16px wide), 4px tall bar.
+        using var track = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(0x59, 0xFF, 0xFF, 0xFF));
+        g.FillRectangle(track, 13, barY, 16, 4);
+        var fillWidth = (int)Math.Round(16 * Math.Clamp(percent, 0, 100) / 100.0);
+        if (fillWidth > 0)
+        {
+            using var bar = new System.Drawing.SolidBrush(fillColor);
+            g.FillRectangle(bar, 13, barY, fillWidth, 4);
+        }
     }
 }

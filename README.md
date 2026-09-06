@@ -41,9 +41,11 @@ every 60 seconds.
 
 Both limits are visible on the taskbar button itself:
 
-- the **progress bar** carries the 5-hour limit — green under 70%, yellow to 90%, red beyond (or whatever severity Anthropic reports);
-- a small **corner badge** shows the weekly percent (e.g. `7D 24%`), colored by the same rules;
-- the **window title** spells both out — `Claude Lens — 5h 24% · 7d 24%` — visible as the
+- a **corner badge** — a dark chip with two mini progress bars, `5h` and `7d`, each
+  filled to its live percent and colored independently (green < 70%, yellow < 90%, red
+  beyond);
+- the **progress bar** on the button highlights the driving limit with the same colors;
+- the **window title** spells both out — `Claude Lens — 5h 13% · 7d 32%` — visible as the
   taskbar label (with labels shown) and on hover.
 
 ## Where the data comes from
