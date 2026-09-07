@@ -12,6 +12,7 @@ namespace ClaudeLens.App;
 public sealed partial class MainWindow : Window
 {
     private readonly TaskbarProgressService _taskbar = new();
+    private readonly TaskbarStripWindow _taskbarStrip;
     private readonly MainViewModel _vm;
     private IntPtr _dynamicIcon;          // HICON currently applied to the window
     private string? _dynamicIconKey;      // what it was rendered from
@@ -21,6 +22,8 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
         _vm = App.Vm;
         _vm.PropertyChanged += OnVmPropertyChanged;
+
+        _taskbarStrip = new TaskbarStripWindow();
 
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
@@ -35,6 +38,7 @@ public sealed partial class MainWindow : Window
             {
                 _taskbar.Update(p);
                 UpdateDynamicIcon(p);
+                _taskbarStrip.Update(p);
             }
         };
 
@@ -99,6 +103,7 @@ public sealed partial class MainWindow : Window
             {
                 _taskbar.Update(p);
                 UpdateDynamicIcon(p);
+                _taskbarStrip.Update(p);
             }
         }
         else if (e.PropertyName == nameof(MainViewModel.AsOfText))

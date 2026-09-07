@@ -25,8 +25,8 @@ dotnet run --project windows/tools/ClaudeLens.Cli
 ```
 
 `dotnet run` launches the app unpackaged-with-identity (debug). Closing the window
-exits the app; pin it to the taskbar for one-click access. The window auto-refreshes
-every 60 seconds.
+hides it to the background — the taskbar usage strip stays live; right-click the strip
+to exit. The window auto-refreshes every 60 seconds.
 
 ## What it shows
 
@@ -39,8 +39,12 @@ every 60 seconds.
 
 ### The taskbar indicator
 
-Both limits are visible on the taskbar button itself:
+Both limits are visible on the taskbar button itself, and as text on the taskbar:
 
+- the **taskbar strip** — a small always-on-top chip drawn onto the taskbar just left of
+  the system tray, showing `5h 24% · 7d 68%` as live text in the same colors (the
+  TrafficMonitor technique; primary-display taskbar only). Click it to open the window,
+  right-click to exit;
 - the **taskbar icon itself is dynamic** — a dark chip with two mini progress bars,
   `5h` and `7d`, each filled to its live percent and colored independently
   (green < 70%, yellow < 90%, red beyond), redrawn whenever the limits move;

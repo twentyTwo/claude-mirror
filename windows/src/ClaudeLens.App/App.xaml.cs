@@ -7,8 +7,9 @@ namespace ClaudeLens.App;
 public partial class App : Application
 {
     public static MainViewModel Vm { get; private set; } = null!;
+    public static MainWindow? MainWindow { get; private set; }
 
-    private Window? _window;
+    private static bool _exiting;
 
     public App()
     {
@@ -18,8 +19,25 @@ public partial class App : Application
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         Vm = new MainViewModel(DispatcherQueue.GetForCurrentThread());
-        _window = new MainWindow();
-        _window.Activate();
+        MainWindow = new MainWindow();
+        // Closing hides to the background: the taskbar strip stays live. Real exit
+        // lives on the strip's right-click menu (BeginExit).
+        MainWindow.AppWindow.Closing += (_, e) =>
+        {
+            if (_exiting) return;
+            e.Cancel = true;
+            MainWindow.AppWindow.Hide();
+        };
+        MainWindow.Activate();
         _ = Vm.RefreshCommand.ExecuteAsync(null);
+    }
+
+    internal static void BeginExit()
+    {
+        _exiting = true;
+        Current.Exit();
+        // Application.Exit alone can leave the message loop pumping when only the
+        // no-activate strip window remains; Environment.Exit guarantees shutdown.
+        Environment.Exit(0);
     }
 }
