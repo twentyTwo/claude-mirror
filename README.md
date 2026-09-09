@@ -28,6 +28,33 @@ dotnet run --project windows/tools/ClaudeLens.Cli
 hides it to the background — the taskbar usage strip stays live; right-click the strip
 to exit. The window auto-refreshes every 60 seconds.
 
+## Install (no build)
+
+Grab a portable archive from [Releases](../../releases): `ClaudeLens-<version>-win-x64.zip`
+for most PCs (`-win-arm64` for Surface/Qualcomm devices). Extract it anywhere and run
+`ClaudeLens.App.exe` — the .NET runtime and Windows App SDK are bundled, so there is
+nothing to install and no admin rights needed. Windows may show a SmartScreen prompt
+because the archive is unsigned: *More info → Run anyway*.
+
+To start Claude Lens with Windows: press `Win+R`, type `shell:startup`, press Enter,
+and put a shortcut to `ClaudeLens.App.exe` in the folder that opens.
+
+## Building release archives
+
+```powershell
+# portable ZIPs (x64 + ARM64) into artifacts\portable\
+installer/build-portable.ps1 -Version 0.1.0
+```
+
+Releases are cut by pushing a `v*` tag (e.g. `v0.1.0`); the
+[release workflow](.github/workflows/release.yml) publishes both ZIPs and attaches
+them to a GitHub Release.
+
+An MSIX packaging path also exists (`installer/build-msix.ps1`, auto-start via
+manifest StartupTask) but is **not** the shipped distribution: a self-signed MSIX
+requires every user to trust the certificate with admin rights first. The portable
+ZIP avoids that entirely; revisit MSIX if a real code-signing certificate shows up.
+
 ## What it shows
 
 - **Dashboard** — last-5-hours and last-7-days windows with the *real* utilization

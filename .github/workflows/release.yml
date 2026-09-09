@@ -1,0 +1,49 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  portable:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.x'
+
+      - name: Publish and package portable ZIPs
+        shell: pwsh
+        run: |
+          $version = '${{ github.ref_name }}'.TrimStart('v')
+          ./installer/build-portable.ps1 -Version $version
+
+      - name: Create GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = '${{ github.ref_name }}'
+          $notes = @'
+Download the ZIP for your CPU (x64 for most PCs, arm64 for Surface/
+Qualcomm devices), extract it anywhere, and run ClaudeLens.App.exe.
+Everything the app needs is included - no installer and no prerequisites.
+
+Windows may show a SmartScreen prompt because the archive is unsigned:
+click "More info" > "Run anyway".
+
+Optional auto-start: Win+R, type shell:startup, press Enter, and place a
+shortcut to ClaudeLens.App.exe in the folder that opens.
+'@
+          $files = (Get-ChildItem 'artifacts/portable' -Filter '*.zip').FullName
+          if (-not $files -or $files.Count -lt 2) { throw 'Expected two portable ZIPs in artifacts/portable.' }
+          gh release create $tag @files --title $tag --verify-tag --notes $notes
+          if ($LASTEXITCODE -ne 0) {
+            # Release exists (re-run): just refresh the assets.
+            gh release upload $tag @files --clobber
+          }
