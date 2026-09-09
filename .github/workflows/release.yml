@@ -29,17 +29,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = '${{ github.ref_name }}'
-          $notes = @'
-Download the ZIP for your CPU (x64 for most PCs, arm64 for Surface/
-Qualcomm devices), extract it anywhere, and run ClaudeLens.App.exe.
-Everything the app needs is included - no installer and no prerequisites.
-
-Windows may show a SmartScreen prompt because the archive is unsigned:
-click "More info" > "Run anyway".
-
-Optional auto-start: Win+R, type shell:startup, press Enter, and place a
-shortcut to ClaudeLens.App.exe in the folder that opens.
-'@
+          # PowerShell here-strings cannot be used here: their terminator must
+          # sit at column 1, which would end this YAML block scalar.
+          $notes = @(
+            'Download the ZIP for your CPU (x64 for most PCs, arm64 for Surface/Qualcomm devices), extract it anywhere, and run ClaudeLens.App.exe. Everything the app needs is included - no installer and no prerequisites.',
+            '',
+            'Windows may show a SmartScreen prompt because the archive is unsigned: click "More info" > "Run anyway".',
+            '',
+            'Optional auto-start: Win+R, type shell:startup, press Enter, and place a shortcut to ClaudeLens.App.exe in the folder that opens.'
+          ) -join "`n"
           $files = (Get-ChildItem 'artifacts/portable' -Filter '*.zip').FullName
           if (-not $files -or $files.Count -lt 2) { throw 'Expected two portable ZIPs in artifacts/portable.' }
           gh release create $tag @files --title $tag --verify-tag --notes $notes
