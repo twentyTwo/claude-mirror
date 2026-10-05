@@ -27,10 +27,13 @@ public sealed class ClaudeInsightsClient
           "summary":{"type":"string"},
           "tips":{"type":"array","items":{"type":"object","properties":{
             "title":{"type":"string"},
-            "detail":{"type":"string"},
+            "why":{"type":"string"},
+            "evidence":{"type":"array","items":{"type":"string"}},
+            "actions":{"type":"array","items":{"type":"string"}},
+            "expected":{"type":"string"},
             "category":{"type":"string","enum":["Utilization","Cost","Habits"]},
             "impact":{"type":"string","enum":["high","medium","low"]}},
-            "required":["title","detail","category","impact"]}}},
+            "required":["title","why","evidence","actions","expected","category","impact"]}}},
          "required":["summary","tips"]}
         """;
 
@@ -200,7 +203,12 @@ public sealed class ClaudeInsightsClient
                     "low" => InsightImpact.Low,
                     _ => InsightImpact.Info,
                 };
-                tips.Add(new Insight(Str(t, "category") ?? "Habits", title, Str(t, "detail") ?? "", impact));
+                tips.Add(new Insight(Str(t, "category") ?? "Habits", title, Str(t, "why") ?? Str(t, "detail") ?? "", impact)
+                {
+                    Evidence = StrArray(t, "evidence"),
+                    Actions = StrArray(t, "actions"),
+                    Expected = Str(t, "expected") is { Length: > 0 } e ? e : null,
+                });
             }
         }
         return new AiInsightsResult(now, model, summary, tips, costUsd);
@@ -209,60 +217,98 @@ public sealed class ClaudeInsightsClient
     /// <summary>The prompt: instructions plus the aggregated usage summary.</summary>
     public static string BuildPrompt(string summaryJson) => $$"""
         You are a usage coach for a Claude Code subscriber. Below is an aggregated summary of their
-        Claude Code usage over the last {{InsightsEngine.LookbackDays}} days, computed locally by the Claude Lens app
-        (no conversation content). Costs are estimates at API list prices: the user pays a flat
-        subscription, so treat cost as a measure of how fast they consume their 5-hour and weekly limits.
+        Claude Code usage, computed locally by the Claude Lens app (no conversation content).
+        Costs are estimates at API list prices: the user pays a flat subscription, so treat cost as
+        a measure of how fast they consume their 5-hour and weekly limits. "estPercent" values are
+        estimates calibrated against the current window's real limit percentage.
 
-        Give 4 to 7 specific, actionable tips with two goals:
-        1. Make full use of the subscription (use capacity that would otherwise expire, avoid hitting limits at bad times).
-        2. Spend fewer tokens on the same work.
+        Their main goal: get the MAXIMUM value out of the subscription. That means using the capacity
+        they pay for (weekly capacity that would otherwise expire, underused 5-hour windows, idle days)
+        without getting locked out at bad times. Second goal: spend fewer tokens on the same work.
+
+        Give 5 to 7 tips. For each tip:
+        - "why": one sentence on why it matters for them.
+        - "evidence": 2-4 short bullet facts quoted from the data (numbers, projects, hours, weekdays,
+          dates). Every number must come from the summary; never invent figures.
+        - "actions": 2-4 concrete steps tailored to their schedule and projects, e.g. "On Thursday
+          evening, before the Friday 14:00 reset, ...", "In bolo, ...", "Around 19:00, ...".
+          Give exact commands where relevant.
+        - "expected": the payoff in one line, quantified from the data where possible.
+        At least half the tips should be about utilization (category "Utilization").
 
         Rules:
-        - Ground every tip in the numbers: name the projects, models, hours, sessions or percentages involved.
-        - Skip generic advice the data doesn't support, and don't just restate the "ruleFindings" — go beyond them.
+        - Go beyond the "ruleFindings" (already shown to the user); don't just restate them.
         - Only mention Claude Code features that exist: /clear, /compact, /context, /model, /usage, plan mode,
-          subagents, CLAUDE.md, @file references, MCP server configuration. The "opusplan" model setting uses
-          Opus in plan mode and Sonnet for execution — it does not switch models automatically otherwise.
-        - "summary" is 2-3 sentences on their overall usage pattern. Each tip "detail" is at most 3 sentences.
-        - category: Utilization (using the plan's capacity), Cost (spending fewer tokens), or Habits (workflow).
+          subagents, CLAUDE.md, @file references, MCP server configuration, git worktrees for parallel sessions.
+          The "opusplan" model setting uses Opus in plan mode and Sonnet for execution.
+        - The 5-hour window starts with the first message after the previous window expired.
+        - The prompt cache expires after about an hour without activity, independent of the 5-hour window.
+        - contextSizeTurns counts turns; "share of usage" figures are cost-weighted. Don't mix the two.
+        - "summary" is 2-3 sentences: how much of the plan they use and the single biggest opportunity.
+        - category: Utilization, Cost or Habits. impact: high, medium or low.
 
         Usage summary (JSON):
         {{summaryJson}}
         """;
 
-    /// <summary>Aggregated, content-free summary of the last 30 days for the prompt.</summary>
-    public static string BuildUsageSummary(UsageSnapshot s, CostEstimator cost, SubscriptionPlan plan, IReadOnlyList<Insight> ruleFindings)
+    /// <summary>Aggregated, content-free summary for the prompt.</summary>
+    public static string BuildUsageSummary(UsageSnapshot s, CostEstimator cost, SubscriptionPlan plan, IReadOnlyList<Insight> ruleFindings) =>
+        BuildUsageSummary(UsageProfile.Build(s, cost), cost, plan, ruleFindings);
+
+    public static string BuildUsageSummary(UsageProfile p, CostEstimator cost, SubscriptionPlan plan, IReadOnlyList<Insight> ruleFindings)
     {
-        var now = s.AsOf;
-        var recent = s.Records.Where(r => r.Timestamp >= now.AddDays(-InsightsEngine.LookbackDays)).OrderBy(r => r.Timestamp).ToList();
+        var recent = p.Recent;
         double Cost(IEnumerable<UsageRecord> rs) => Math.Round(rs.Sum(r => cost.EstimateCost(r) ?? 0), 2);
-        static string Project(UsageRecord r) =>
-            TranscriptLoader.FriendlyName(r.SessionCwd ?? TranscriptLoader.DecodeProjectFolder(r.ProjectFolder));
-        var total = Math.Max(0.01, Cost(recent));
-        var rl = s.RateLimits;
+        var total = Math.Max(0.01, p.RecentCostUsd);
+        static string D(DateTimeOffset t) => t.ToLocalTime().ToString("yyyy-MM-dd HH:mm (ddd)", CultureInfo.InvariantCulture);
+        static double? R(double? v) => v is { } x ? Math.Round(x, 1) : null;
 
         var summary = new
         {
-            asOf = now.ToLocalTime().ToString("yyyy-MM-dd HH:mm (ddd)", CultureInfo.InvariantCulture),
+            asOf = D(p.AsOf),
             plan = Plans.Label(plan),
             planMonthlyUsd = Plans.MonthlyUsd(plan),
-            rateLimits = rl is null ? null : new
+            limitsNow = new
             {
-                fiveHourPercent = rl.EffectiveFiveHourPercent,
-                fiveHourResetsAt = Local(rl.FiveHour?.ResetsAt ?? rl.Limits.FirstOrDefault(l => l.Kind is "session" or "five_hour")?.ResetsAt),
-                weeklyPercent = rl.EffectiveSevenDayPercent,
-                weeklyResetsAt = Local(rl.SevenDay?.ResetsAt ?? rl.Limits.FirstOrDefault(l => l.Group == "weekly" || l.Kind == "weekly_all")?.ResetsAt),
+                fiveHourPercent = p.FiveHourPercent,
+                fiveHourResetsAt = p.FiveHourResetsAt is { } f ? D(f) : null,
+                weeklyPercent = p.WeeklyPercent,
+                weeklyResetsAt = p.WeeklyResetsAt is { } w ? D(w) : null,
+            },
+            weeklyHistory = p.Weeks.Select(w => new
+            {
+                start = D(w.Start),
+                end = D(w.End),
+                current = w.IsCurrent,
+                usd = Math.Round(w.CostUsd, 2),
+                estPercent = R(w.EstimatedPercent),
+            }).ToList(),
+            fiveHourWindowsLast7Days = p.FiveHourBlocks.Select(b => new
+            {
+                start = D(b.Start),
+                turns = b.Turns,
+                usd = Math.Round(b.CostUsd, 2),
+                estPercent = R(b.EstimatedPercent),
+            }).ToList(),
+            rhythm = new
+            {
+                turnsByLocalHour = p.TurnsByHour,
+                turnsByWeekdayMonFirst = p.TurnsByWeekday,
+                activeDaysLast30 = p.ActiveDays,
+                idleDaysLast30 = p.IdleDays,
+                commonStretchStartHour = p.CommonStartHour,
+                avgStretchHours = Math.Round(p.AvgStretchHours, 1),
+                stretches = p.Stretches,
             },
             last30Days = new
             {
                 turns = recent.Count,
                 sessions = recent.Select(r => r.SessionId).Distinct().Count(),
-                activeDays = recent.Select(r => r.Timestamp.ToLocalTime().Date).Distinct().Count(),
                 inputTokens = recent.Sum(r => r.InputTokens),
                 outputTokens = recent.Sum(r => r.OutputTokens),
                 cacheWriteTokens = recent.Sum(r => r.CacheCreationTokens),
                 cacheReadTokens = recent.Sum(r => r.CacheReadTokens),
-                apiEquivalentUsd = Cost(recent),
+                apiEquivalentUsd = Math.Round(p.RecentCostUsd, 2),
             },
             models = recent.GroupBy(r => r.Model).Select(g => new
             {
@@ -271,39 +317,37 @@ public sealed class ClaudeInsightsClient
                 usd = Cost(g),
                 share = Math.Round(Cost(g) / total, 3),
             }).OrderByDescending(m => m.usd).ToList(),
-            projects = recent.GroupBy(Project).Select(g => new
+            projects = p.Projects.Take(8).Select(x => new
             {
-                name = g.Key,
-                sessions = g.Select(r => r.SessionId).Distinct().Count(),
-                turns = g.Count(),
-                usd = Cost(g),
-            }).OrderByDescending(p => p.usd).Take(8).ToList(),
+                name = x.Name,
+                sessions = x.Sessions,
+                turns = x.Turns,
+                usd = Math.Round(x.CostUsd, 2),
+                share = Math.Round(x.Share, 3),
+                opusShare = Math.Round(x.OpusShare, 2),
+                avgContextTokens = x.AvgContextTokens,
+                peakContextTokens = x.PeakContextTokens,
+            }).ToList(),
             topSessions = recent.GroupBy(r => r.SessionId).Select(g => new
             {
-                project = Project(g.First()),
-                started = g.First().Timestamp.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
+                project = UsageProfile.ProjectName(g.First()),
+                started = D(g.First().Timestamp),
                 durationMinutes = (int)(g.Last().Timestamp - g.First().Timestamp).TotalMinutes,
                 turns = g.Count(),
                 models = g.Select(r => r.Model).Distinct().ToList(),
                 usd = Cost(g),
-                avgContextTokens = (long)g.Average(InsightsEngine.ContextTokens),
-                maxContextTokens = g.Max(InsightsEngine.ContextTokens),
+                avgContextTokens = (long)g.Average(UsageProfile.ContextTokens),
+                maxContextTokens = g.Max(UsageProfile.ContextTokens),
             }).OrderByDescending(x => x.usd).Take(10).ToList(),
-            dailyLast14 = Enumerable.Range(0, 14).Select(i => now.ToLocalTime().Date.AddDays(-13 + i)).Select(d =>
-            {
-                var day = recent.Where(r => r.Timestamp.ToLocalTime().Date == d).ToList();
-                return new { date = d.ToString("MM-dd ddd", CultureInfo.InvariantCulture), turns = day.Count, usd = Cost(day) };
-            }).ToList(),
-            turnsByLocalHour = Enumerable.Range(0, 24).Select(h => recent.Count(r => r.Timestamp.ToLocalTime().Hour == h)).ToList(),
             contextSizeTurns = new
             {
-                under50k = recent.Count(r => InsightsEngine.ContextTokens(r) < 50_000),
-                from50kTo150k = recent.Count(r => InsightsEngine.ContextTokens(r) is >= 50_000 and < InsightsEngine.LargeContextTokens),
-                over150k = recent.Count(r => InsightsEngine.ContextTokens(r) >= InsightsEngine.LargeContextTokens),
+                under50k = recent.Count(r => UsageProfile.ContextTokens(r) < 50_000),
+                from50kTo150k = recent.Count(r => UsageProfile.ContextTokens(r) is >= 50_000 and < InsightsEngine.LargeContextTokens),
+                over150k = recent.Count(r => UsageProfile.ContextTokens(r) >= InsightsEngine.LargeContextTokens),
             },
             ruleFindings = ruleFindings.Select(i => i.Title).ToList(),
         };
-        return JsonSerializer.Serialize(summary, new JsonSerializerOptions { WriteIndented = false });
+        return JsonSerializer.Serialize(summary);
     }
 
     public static AiInsightsResult? LoadCached(string? path = null)
@@ -328,6 +372,11 @@ public sealed class ClaudeInsightsClient
 
     private static string? Local(DateTimeOffset? t) =>
         t?.ToLocalTime().ToString("yyyy-MM-dd HH:mm (ddd)", CultureInfo.InvariantCulture);
+
+    private static IReadOnlyList<string> StrArray(JsonElement o, string name) =>
+        o.TryGetProperty(name, out var el) && el.ValueKind == JsonValueKind.Array
+            ? el.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!).Where(x => x.Length > 0).ToList()
+            : Array.Empty<string>();
 
     private static string? Str(JsonElement o, string name) =>
         o.TryGetProperty(name, out var el) && el.ValueKind == JsonValueKind.String ? el.GetString() : null;

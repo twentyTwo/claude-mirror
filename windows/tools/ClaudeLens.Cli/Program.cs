@@ -33,8 +33,7 @@ if (args.Contains("--insights") || args.Contains("--insights-ai"))
     var insights = InsightsEngine.Analyze(snapshot, engine.Cost, engine.Settings.Plan);
     Console.WriteLine();
     Console.WriteLine($"Insights (plan: {Plans.Label(engine.Settings.Plan)}):");
-    foreach (var i in insights)
-        Console.WriteLine($"  [{i.Impact,-6}] {i.Category,-11} {i.Title}\n           {i.Detail}");
+    foreach (var i in insights) PrintInsight(i);
 
     if (args.Contains("--insights-ai"))
     {
@@ -44,8 +43,16 @@ if (args.Contains("--insights") || args.Contains("--insights-ai"))
         var ai = await new ClaudeInsightsClient(engine.Settings.ClaudeCliPath)
             .RunAsync(ClaudeInsightsClient.BuildPrompt(summary), engine.Settings.InsightsModel);
         Console.WriteLine(ai.Summary);
-        foreach (var t in ai.Tips)
-            Console.WriteLine($"  [{t.Impact,-6}] {t.Category,-11} {t.Title}\n           {t.Detail}");
+        foreach (var t in ai.Tips) PrintInsight(t);
         Console.WriteLine($"  (API-equivalent cost of this call: {(ai.CostUsd is { } c ? Formatting.CompactUsd(c) : "n/a")})");
     }
+}
+
+static void PrintInsight(Insight i)
+{
+    Console.WriteLine($"  [{i.Impact,-6}] {i.Category,-11} {i.Title}");
+    if (i.Detail.Length > 0) Console.WriteLine($"           {i.Detail}");
+    foreach (var e in i.Evidence) Console.WriteLine($"           • {e}");
+    for (int n = 0; n < i.Actions.Count; n++) Console.WriteLine($"           {n + 1}. {i.Actions[n]}");
+    if (i.Expected is { } x) Console.WriteLine($"           → {x}");
 }
