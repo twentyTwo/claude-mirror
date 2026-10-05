@@ -65,10 +65,19 @@ ZIP avoids that entirely; revisit MSIX if a real code-signing certificate shows 
 - **Limits** — the live rate-limit numbers, where they come from, and optional token
   budgets used only as a fallback.
 - **Insights** — tips to use your subscription fully and spend fewer tokens:
-  - *From your usage data* (local, free): weekly pace vs. the reset (running out early,
-    or capacity about to expire unused), plan value vs. API list prices (pick your plan
-    on the page), Opus-vs-Sonnet savings, prompt-cache rebuilds after long breaks,
-    share of usage from 150K+ context turns, and sessions that dominate spend.
+  - KPI tiles (plan capacity used, this week's pace, Opus share, heavy-context share)
+    and charts: weekly limit used per week with the current week's projection,
+    5-hour windows with the ones near the limit highlighted, a weekday × hour heat
+    map of when you work, usage by project split by model, and usage by context size.
+  - Each recommendation shows the expected payoff and up to three concrete steps
+    (naming your projects, weekdays and hours); the numbers behind it sit under
+    **Your data**.
+  - *From your usage data* (local, free): estimated weekly utilization for the past
+    4 weeks (calibrated against this week's real limit percent), 5-hour windows used
+    and how full they got, your working rhythm and when to start the 5-hour window,
+    weekly pace vs. the reset, per-project usage, plan value vs. API list prices (pick
+    your plan on the page), Opus-vs-Sonnet savings, prompt-cache rebuilds after long
+    breaks, 150K+ context turns, and sessions that dominate spend.
   - *Personalized tips from Claude* (on demand): **Analyze with Claude** runs your
     installed Claude Code CLI (`claude -p`, Sonnet by default) on an aggregated summary
     of the last 30 days — counts, model/project names, timings, limit percentages,

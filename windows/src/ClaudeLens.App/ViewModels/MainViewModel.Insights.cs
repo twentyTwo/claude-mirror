@@ -5,7 +5,16 @@ using Microsoft.UI.Xaml.Media;
 
 namespace ClaudeLens.App.ViewModels;
 
-public sealed record InsightRow(string Category, string Title, string Detail, string ImpactLabel, Brush ImpactBrush);
+public sealed record InsightRow(
+    string Category, string Title, string Detail, string ImpactLabel, Brush ImpactBrush,
+    IReadOnlyList<string> Evidence, IReadOnlyList<string> Actions, string Expected)
+{
+    public bool HasDetail => Detail.Length > 0;
+    public bool HasEvidence => Evidence.Count > 0;
+    public bool HasActions => Actions.Count > 0;
+    public bool HasExpected => Expected.Length > 0;
+    public bool HasMore => HasEvidence || HasDetail;
+}
 
 /// <summary>Insights page: local rule-based tips plus on-demand personalized tips from the Claude Code CLI.</summary>
 public partial class MainViewModel
@@ -56,7 +65,9 @@ public partial class MainViewModel
     private void UpdateRuleInsights()
     {
         if (_lastSnapshot is null) return;
-        RuleInsights = InsightsEngine.Analyze(_lastSnapshot, _engine.Cost, _engine.Settings.Plan).Select(ToRow).ToList();
+        var profile = UsageProfile.Build(_lastSnapshot, _engine.Cost);
+        RuleInsights = InsightsEngine.Analyze(profile, _engine.Cost, _engine.Settings.Plan).Select(ToRow).ToList();
+        BuildInsightCharts(profile);
     }
 
     [RelayCommand(IncludeCancelCommand = true)]
@@ -72,8 +83,9 @@ public partial class MainViewModel
             var plan = _engine.Settings.Plan;
             var prompt = await Task.Run(() =>
             {
-                var rules = InsightsEngine.Analyze(snapshot, _engine.Cost, plan);
-                return ClaudeInsightsClient.BuildPrompt(ClaudeInsightsClient.BuildUsageSummary(snapshot, _engine.Cost, plan, rules));
+                var profile = UsageProfile.Build(snapshot, _engine.Cost);
+                var rules = InsightsEngine.Analyze(profile, _engine.Cost, plan);
+                return ClaudeInsightsClient.BuildPrompt(ClaudeInsightsClient.BuildUsageSummary(profile, _engine.Cost, plan, rules));
             }, ct);
             var result = await new ClaudeInsightsClient(_engine.Settings.ClaudeCliPath).RunAsync(prompt, _engine.Settings.InsightsModel, ct);
             _aiResult = result;
@@ -127,5 +139,8 @@ public partial class MainViewModel
             InsightImpact.Medium => WarningBrush,
             InsightImpact.Low => LowBrush,
             _ => UnknownBrush,
-        });
+        },
+        i.Evidence.Select(e => "•  " + e).ToList(),
+        i.Actions.Take(3).Select((a, n) => $"{n + 1}.  {a}").ToList(),
+        i.Expected ?? "");
 }
