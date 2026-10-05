@@ -17,11 +17,12 @@ the Windows App SDK workload) on Windows 10 17763+ / Windows 11.
 # run the app
 dotnet run --project windows/src/ClaudeLens.App
 
-# run the tests (43)
+# run the tests
 dotnet test windows/tests/ClaudeLens.Core.Tests
 
 # quick CLI summary of your usage (same engine as the app)
 dotnet run --project windows/tools/ClaudeLens.Cli
+#   add --insights for the local tips, --insights-ai to also ask Claude
 ```
 
 `dotnet run` launches the app unpackaged-with-identity (debug). Closing the window
@@ -63,6 +64,18 @@ ZIP avoids that entirely; revisit MSIX if a real code-signing certificate shows 
   model, and per conversation session.
 - **Limits** — the live rate-limit numbers, where they come from, and optional token
   budgets used only as a fallback.
+- **Insights** — tips to use your subscription fully and spend fewer tokens:
+  - *From your usage data* (local, free): weekly pace vs. the reset (running out early,
+    or capacity about to expire unused), plan value vs. API list prices (pick your plan
+    on the page), Opus-vs-Sonnet savings, prompt-cache rebuilds after long breaks,
+    share of usage from 150K+ context turns, and sessions that dominate spend.
+  - *Personalized tips from Claude* (on demand): **Analyze with Claude** runs your
+    installed Claude Code CLI (`claude -p`, Sonnet by default) on an aggregated summary
+    of the last 30 days — counts, model/project names, timings, limit percentages,
+    never conversation content. The call has no tools, skips your settings/hooks/MCP
+    servers, and isn't saved as a session. It counts against your subscription
+    (roughly $0.10 at API prices with Sonnet); the last result is kept in
+    `%LOCALAPPDATA%\ClaudeLensi-insights.json`.
 
 ### The taskbar indicator
 
@@ -101,6 +114,9 @@ credentials are ever sent anywhere else.
 - `FiveHourTokenBudget` / `WeeklyTokenBudget` (tokens, `0` = disabled) — fallback
   pressure only when no rate-limit cache exists.
 - `PricingOverridePath` — path to a custom `pricing.json`.
+- `Plan` (`Unknown` / `Pro` / `Max5x` / `Max20x`) and `InsightsModel` (`sonnet` /
+  `haiku` / `opus`) — set from the Insights page.
+- `ClaudeCliPath` — path to the `claude` executable when it isn't on `PATH`.
 
 ## Repo layout
 

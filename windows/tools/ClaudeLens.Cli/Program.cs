@@ -27,3 +27,25 @@ Console.WriteLine();
 Console.WriteLine("Last 7 days:");
 foreach (var d in snapshot.Daily.TakeLast(7))
     Console.WriteLine($"  {d.Date:yyyy-MM-dd}  {Formatting.CompactTokens(d.Totals.Total),8} tokens  {Formatting.CompactUsd(d.EstimatedCostUsd)}");
+
+if (args.Contains("--insights") || args.Contains("--insights-ai"))
+{
+    var insights = InsightsEngine.Analyze(snapshot, engine.Cost, engine.Settings.Plan);
+    Console.WriteLine();
+    Console.WriteLine($"Insights (plan: {Plans.Label(engine.Settings.Plan)}):");
+    foreach (var i in insights)
+        Console.WriteLine($"  [{i.Impact,-6}] {i.Category,-11} {i.Title}\n           {i.Detail}");
+
+    if (args.Contains("--insights-ai"))
+    {
+        var summary = ClaudeInsightsClient.BuildUsageSummary(snapshot, engine.Cost, engine.Settings.Plan, insights);
+        Console.WriteLine();
+        Console.WriteLine($"Asking Claude ({engine.Settings.InsightsModel}) with a {summary.Length:N0}-char summary…");
+        var ai = await new ClaudeInsightsClient(engine.Settings.ClaudeCliPath)
+            .RunAsync(ClaudeInsightsClient.BuildPrompt(summary), engine.Settings.InsightsModel);
+        Console.WriteLine(ai.Summary);
+        foreach (var t in ai.Tips)
+            Console.WriteLine($"  [{t.Impact,-6}] {t.Category,-11} {t.Title}\n           {t.Detail}");
+        Console.WriteLine($"  (API-equivalent cost of this call: {(ai.CostUsd is { } c ? Formatting.CompactUsd(c) : "n/a")})");
+    }
+}

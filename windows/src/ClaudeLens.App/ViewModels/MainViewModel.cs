@@ -65,6 +65,7 @@ public partial class MainViewModel : ObservableObject
         Budget5hMillions = _engine.Settings.FiveHourTokenBudget / 1_000_000.0;
         BudgetWeekMillions = _engine.Settings.WeeklyTokenBudget / 1_000_000.0;
         DataSourceText = $"Data source: {_engine.ClaudeDirectory}";
+        InitInsights();
 
         _timer = dispatcher.CreateTimer();
         _timer.Interval = TimeSpan.FromSeconds(60);
@@ -194,6 +195,9 @@ public partial class MainViewModel : ObservableObject
                 ? $"Claude Lens — {weekPct:P0} of weekly budget"
                 : p.FiveHourFraction is { } fivePct ? $"Claude Lens — {fivePct:P0} of 5h budget" : "Claude Lens";
         }
+
+        _lastSnapshot = s;
+        UpdateRuleInsights();
 
         BuildChart(s);
         Projects = s.Projects.Select(pr => new ProjectRow(

@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Page
+    x:Class="ClaudeLens.App.Pages.InsightsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:vm="using:ClaudeLens.App.ViewModels"
+    mc:Ignorable="d">
+
+    <Page.Resources>
+        <DataTemplate x:Key="InsightCard" x:DataType="vm:InsightRow">
+            <Border Style="{StaticResource CardPanel}" Margin="0,0,0,8">
+                <StackPanel Spacing="6">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Border Background="{x:Bind ImpactBrush}" CornerRadius="10" Padding="8,1" VerticalAlignment="Center">
+                            <TextBlock Text="{x:Bind ImpactLabel}" Foreground="White" FontSize="11" FontWeight="SemiBold" />
+                        </Border>
+                        <TextBlock Text="{x:Bind Category}" Style="{StaticResource HeaderRowText}" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Text="{x:Bind Title}" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
+                    <TextBlock Text="{x:Bind Detail}" Style="{StaticResource RowText}" TextWrapping="Wrap" Opacity="0.85" IsTextSelectionEnabled="True" />
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+    </Page.Resources>
+
+    <ScrollViewer Padding="24,16">
+        <StackPanel Spacing="16" MaxWidth="860" HorizontalAlignment="Left">
+
+            <TextBlock Text="Insights" Style="{StaticResource TitleTextBlockStyle}" />
+
+            <!-- Personalized tips from Claude via the local Claude Code CLI -->
+            <Border Style="{StaticResource CardPanel}">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="Personalized tips from Claude" Style="{StaticResource HeaderRowText}" />
+                    <TextBlock Style="{StaticResource MetricDetail}">
+                        Runs your local Claude Code CLI with a summary of the last 30 days: token counts, model and
+                        project names, session lengths and timings, and your limit percentages. No conversation
+                        content is sent. Claude gets no tools, and the call isn't saved as a session. It counts
+                        against your subscription usage, so it only runs when you click the button.
+                    </TextBlock>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <ComboBox SelectedIndex="{x:Bind Vm.SelectedInsightsModelIndex, Mode=TwoWay}" MinWidth="120"
+                                  IsEnabled="{x:Bind Vm.IsAiIdle, Mode=OneWay}"
+                                  ToolTipService.ToolTip="Model used for the analysis">
+                            <ComboBoxItem Content="Sonnet" />
+                            <ComboBoxItem Content="Haiku" />
+                            <ComboBoxItem Content="Opus" />
+                        </ComboBox>
+                        <Button Style="{StaticResource AccentButtonStyle}" Command="{x:Bind Vm.AnalyzeWithClaudeCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE945;" FontSize="14" />
+                                <TextBlock Text="Analyze with Claude" />
+                            </StackPanel>
+                        </Button>
+                        <Button Content="Cancel" Command="{x:Bind Vm.AnalyzeWithClaudeCancelCommand}"
+                                Visibility="{x:Bind Vm.IsAiRunning, Mode=OneWay}" />
+                        <ProgressRing IsActive="{x:Bind Vm.IsAiRunning, Mode=OneWay}" Width="20" Height="20" />
+                    </StackPanel>
+                    <TextBlock Text="{x:Bind Vm.AiStatusText, Mode=OneWay}" Style="{StaticResource MetricDetail}" />
+                    <InfoBar IsOpen="{x:Bind Vm.HasAiError, Mode=OneWay}" Severity="Error" IsClosable="False"
+                             Title="Couldn't get insights" Message="{x:Bind Vm.AiErrorText, Mode=OneWay}" />
+                    <TextBlock Text="{x:Bind Vm.AiSummary, Mode=OneWay}" Style="{StaticResource RowText}"
+                               TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                </StackPanel>
+            </Border>
+            <ItemsControl ItemsSource="{x:Bind Vm.AiInsights, Mode=OneWay}" ItemTemplate="{StaticResource InsightCard}" />
+
+            <!-- Local rule-based findings -->
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="From your usage data" Style="{StaticResource SubtitleTextBlockStyle}" />
+                    <TextBlock Style="{StaticResource MetricDetail}"
+                               Text="Computed locally from the last 30 days. Costs are estimates at API list prices; on a subscription they show how fast you use up your limits." />
+                </StackPanel>
+                <ComboBox Grid.Column="1" Header="Your plan" VerticalAlignment="Bottom" MinWidth="170"
+                          SelectedIndex="{x:Bind Vm.SelectedPlanIndex, Mode=TwoWay}">
+                    <ComboBoxItem Content="Not set" />
+                    <ComboBoxItem Content="Pro ($20/mo)" />
+                    <ComboBoxItem Content="Max 5x ($100/mo)" />
+                    <ComboBoxItem Content="Max 20x ($200/mo)" />
+                </ComboBox>
+            </Grid>
+            <ItemsControl ItemsSource="{x:Bind Vm.RuleInsights, Mode=OneWay}" ItemTemplate="{StaticResource InsightCard}" />
+
+            <!-- Evergreen tips -->
+            <TextBlock Text="General tips" Style="{StaticResource SubtitleTextBlockStyle}" />
+            <Border Style="{StaticResource CardPanel}">
+                <StackPanel Spacing="10">
+                    <TextBlock Style="{StaticResource RowText}" TextWrapping="Wrap">
+                        <Run Text="Pick the model for the job. " FontWeight="SemiBold" /><Run Text="Sonnet handles most edits; save Opus for planning, architecture and hard bugs (/model). Opus uses up limits several times faster." />
+                    </TextBlock>
+                    <TextBlock Style="{StaticResource RowText}" TextWrapping="Wrap">
+                        <Run Text="One task per session. " FontWeight="SemiBold" /><Run Text="Every turn re-reads the whole conversation. Use /clear when switching to unrelated work and /compact when a task gets long." />
+                    </TextBlock>
+                    <TextBlock Style="{StaticResource RowText}" TextWrapping="Wrap">
+                        <Run Text="Keep the cache warm. " FontWeight="SemiBold" /><Run Text="After an hour's break, the next turn rebuilds the prompt cache at full price. Compact before stepping away, or start fresh with a short summary." />
+                    </TextBlock>
+                    <TextBlock Style="{StaticResource RowText}" TextWrapping="Wrap">
+                        <Run Text="Be precise about context. " FontWeight="SemiBold" /><Run Text="Point at files with @path instead of pasting them, trim long logs to the relevant lines, and check /context for heavy MCP tool lists." />
+                    </TextBlock>
+                    <TextBlock Style="{StaticResource RowText}" TextWrapping="Wrap">
+                        <Run Text="Lean CLAUDE.md. " FontWeight="SemiBold" /><Run Text="It is loaded into every session, so every line costs tokens on every turn. Keep it to rules Claude actually needs." />
+                    </TextBlock>
+                    <TextBlock Style="{StaticResource RowText}" TextWrapping="Wrap">
+                        <Run Text="Delegate exploration. " FontWeight="SemiBold" /><Run Text="Subagents do broad searches in their own context and return only a summary, so the main session stays small." />
+                    </TextBlock>
+                    <TextBlock Style="{StaticResource RowText}" TextWrapping="Wrap">
+                        <Run Text="Use capacity before it resets. " FontWeight="SemiBold" /><Run Text="Unused weekly capacity doesn't roll over. When the week is ending with headroom, queue tests, refactors, docs or reviews." />
+                    </TextBlock>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

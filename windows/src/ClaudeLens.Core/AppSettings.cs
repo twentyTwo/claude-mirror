@@ -10,6 +10,12 @@ public sealed class AppSettings
     public long WeeklyTokenBudget { get; set; }
     public string? ClaudeDirectoryOverride { get; set; }
     public string? PricingOverridePath { get; set; }
+    /// <summary>Subscription plan, chosen on the Insights page (not stored by Claude Code locally).</summary>
+    public SubscriptionPlan Plan { get; set; }
+    /// <summary>Model alias passed to `claude -p --model` for personalized insights.</summary>
+    public string InsightsModel { get; set; } = "sonnet";
+    /// <summary>Explicit path to the claude executable when it is not on PATH.</summary>
+    public string? ClaudeCliPath { get; set; }
 
     public static string DefaultDirectory =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ClaudeLens");
