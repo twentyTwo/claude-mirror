@@ -12,19 +12,28 @@ using SkiaSharp;
 
 namespace ClaudeLens.App.ViewModels;
 
-/// <summary>Chart colors per theme: categorical slots 1-3 of the validated dataviz reference palette (adjacent and all-pairs pass in both modes).</summary>
-public sealed record ChartPalette(SKColor Blue, SKColor Orange, SKColor Aqua, SKColor Muted, SKColor Text, SKColor Grid, SKColor Surface, SKColor[] Heat)
+/// <summary>
+/// Chart colors per theme from the validated dataviz reference palette. Blue/Orange/Aqua are categorical
+/// slots 1-3 (all-pairs pass in both modes); <see cref="Heat"/> is the activity-grid scale (empty cell + 4 ordinal
+/// blue steps, lightest/darkest clamped to stay visible on the card); <see cref="Categorical"/> is the full fixed 8-slot order for
+/// stacked/legend charts (adjacent pairs pass), assigned in order and never cycled — extras fold into Muted "Other".
+/// </summary>
+public sealed record ChartPalette(SKColor Blue, SKColor Orange, SKColor Aqua, SKColor Muted, SKColor Text, SKColor Grid, SKColor Surface, SKColor[] Heat, SKColor[] Categorical)
 {
     public static ChartPalette ForTheme(bool dark) => dark
         ? new(new(0x39, 0x87, 0xE5), new(0xD9, 0x59, 0x26), new(0x19, 0x9E, 0x70), new(0x6B, 0x6A, 0x66),
               new(0xC3, 0xC2, 0xB7), new(0x3A, 0x3A, 0x37), new(0x2B, 0x2B, 0x2B),
-              [new(0x2F, 0x34, 0x3B), new(0x18, 0x4F, 0x95), new(0x39, 0x87, 0xE5), new(0xB7, 0xD3, 0xF6)])
+              [new(0x3A, 0x3D, 0x42), new(0x18, 0x4F, 0x95), new(0x2A, 0x78, 0xD6), new(0x6D, 0xA7, 0xEC), new(0xB7, 0xD3, 0xF6)],
+              [new(0x39, 0x87, 0xE5), new(0xD9, 0x59, 0x26), new(0x19, 0x9E, 0x70), new(0xC9, 0x85, 0x00),
+               new(0xD5, 0x51, 0x81), new(0x00, 0x83, 0x00), new(0x90, 0x85, 0xE9), new(0xE6, 0x67, 0x67)])
         : new(new(0x2A, 0x78, 0xD6), new(0xEB, 0x68, 0x34), new(0x1B, 0xAF, 0x7A), new(0xB8, 0xB7, 0xB2),
               new(0x52, 0x51, 0x4E), new(0xE5, 0xE4, 0xE0), new(0xFF, 0xFF, 0xFF),
-              [new(0xEE, 0xF4, 0xFC), new(0x9E, 0xC5, 0xF4), new(0x39, 0x87, 0xE5), new(0x10, 0x42, 0x81)]);
+              [new(0xEB, 0xED, 0xF0), new(0x86, 0xB6, 0xEF), new(0x39, 0x87, 0xE5), new(0x1C, 0x5C, 0xAB), new(0x0D, 0x36, 0x6B)],
+              [new(0x2A, 0x78, 0xD6), new(0xEB, 0x68, 0x34), new(0x1B, 0xAF, 0x7A), new(0xED, 0xA1, 0x00),
+               new(0xE8, 0x7B, 0xA4), new(0x00, 0x83, 0x00), new(0x4A, 0x3A, 0xA7), new(0xE3, 0x49, 0x48)]);
 }
 
-/// <summary>Insights page charts and KPI tiles, built from the usage profile.</summary>
+/// <summary>Dashboard KPI tiles and limit/rhythm/context charts, plus the Projects page project×model chart, built from the usage profile.</summary>
 public partial class MainViewModel
 {
     public static readonly ChartPalette Colors = ChartPalette.ForTheme(Application.Current.RequestedTheme == ApplicationTheme.Dark);
@@ -56,9 +65,9 @@ public partial class MainViewModel
     [ObservableProperty] public partial ICartesianAxis[] WindowsYAxes { get; private set; } = [];
     [ObservableProperty] public partial IEnumerable<IChartElement> WindowsSections { get; private set; } = [];
 
-    [ObservableProperty] public partial ISeries[] RhythmSeries { get; private set; } = [];
-    [ObservableProperty] public partial ICartesianAxis[] RhythmXAxes { get; private set; } = [];
-    [ObservableProperty] public partial ICartesianAxis[] RhythmYAxes { get; private set; } = [];
+    /// <summary>Turns per [weekday Mon=0][hour], drawn as a contribution-style grid on the Dashboard.</summary>
+    [ObservableProperty] public partial int[][] RhythmGrid { get; private set; } = [];
+    [ObservableProperty] public partial string RhythmSummary { get; private set; } = "";
 
     [ObservableProperty] public partial ISeries[] ProjectsSeries { get; private set; } = [];
     [ObservableProperty] public partial ICartesianAxis[] ProjectsXAxes { get; private set; } = [];
@@ -177,32 +186,17 @@ public partial class MainViewModel
 
     private void BuildRhythmChart(UsageProfile p)
     {
-        // Rows top→bottom Mon→Sun: y = 6 - weekday.
-        var points = new List<WeightedPoint>(7 * 24);
-        for (int wd = 0; wd < 7; wd++)
-            for (int h = 0; h < 24; h++)
-                points.Add(new WeightedPoint(h, 6 - wd, p.TurnsByWeekdayHour[wd][h]));
-
-        RhythmSeries =
-        [
-            new HeatSeries<WeightedPoint>
-            {
-                Name = "Turns",
-                Values = points,
-                HeatMap = Colors.Heat.Select(c => c.AsLvcColor()).ToArray(),
-                YToolTipLabelFormatter = pt => $"{pt.Coordinate.TertiaryValue:N0} turns",
-            },
-        ];
-        RhythmXAxes = [new Axis
+        RhythmGrid = p.TurnsByWeekdayHour;
+        var total = p.TurnsByWeekdayHour.Sum(row => row.Sum());
+        if (total == 0)
         {
-            Labels = Enumerable.Range(0, 24).Select(h => h % 3 == 0 ? $"{h:00}" : "").ToArray(),
-            TextSize = 11, LabelsPaint = Paint(Colors.Text), MinStep = 1, ForceStepToMin = true, ShowSeparatorLines = false,
-        }];
-        RhythmYAxes = [new Axis
-        {
-            Labels = ["Sun", "Sat", "Fri", "Thu", "Wed", "Tue", "Mon"],
-            TextSize = 11, LabelsPaint = Paint(Colors.Text), MinStep = 1, ForceStepToMin = true, ShowSeparatorLines = false,
-        }];
+            RhythmSummary = "No turns in the last 30 days";
+            return;
+        }
+        var (wd, h) = Enumerable.Range(0, 7).SelectMany(d => Enumerable.Range(0, 24).Select(x => (d, x)))
+            .MaxBy(c => p.TurnsByWeekdayHour[c.d][c.x]);
+        var day = CultureInfo.InvariantCulture.DateTimeFormat.AbbreviatedDayNames[(wd + 1) % 7];
+        RhythmSummary = $"{total:N0} turns in the last 30 days · busiest hour: {day} {h:00}:00";
     }
 
     private void BuildProjectsChart(UsageProfile p)

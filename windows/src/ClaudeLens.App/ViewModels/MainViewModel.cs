@@ -14,7 +14,12 @@ namespace ClaudeLens.App.ViewModels;
 
 public sealed record ProjectRow(string Name, string Tokens, string Cost, string Sessions, string LastUsed, string FullPath);
 public sealed record ModelRow(string Model, string Tokens, string Cost, string Share);
-public sealed record SessionRow(string SessionShort, string Project, string Started, string Messages, string Tokens, string Cost);
+public sealed record SessionRow(
+    string Title, string Meta, string Started, string Duration, string Turns, string Tools,
+    string Tokens, string PeakContext, string Cost, string SessionId)
+{
+    internal string SearchText { get; init; } = "";
+}
 
 public partial class MainViewModel : ObservableObject
 {
@@ -40,6 +45,7 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] public partial string TotalTokensText { get; private set; } = "–";
     [ObservableProperty] public partial string TotalDetail { get; private set; } = "";
     [ObservableProperty] public partial string TotalCostText { get; private set; } = "–";
+    [ObservableProperty] public partial string TotalCostNote { get; private set; } = "";
     [ObservableProperty] public partial string PressureText { get; private set; } = "";
     [ObservableProperty] public partial Brush PressureBrush { get; private set; } = UnknownBrush;
     [ObservableProperty] public partial string WindowTitle { get; private set; } = "Claude Lens";
@@ -52,18 +58,20 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] public partial IReadOnlyList<ProjectRow> Projects { get; private set; } = Array.Empty<ProjectRow>();
     [ObservableProperty] public partial IReadOnlyList<ModelRow> Models { get; private set; } = Array.Empty<ModelRow>();
     [ObservableProperty] public partial IReadOnlyList<SessionRow> Sessions { get; private set; } = Array.Empty<SessionRow>();
+    [ObservableProperty] public partial string SessionFilter { get; set; } = "";
+    [ObservableProperty] public partial string SessionsCountText { get; private set; } = "–";
+    [ObservableProperty] public partial string SessionsCountCaption { get; private set; } = "";
+    [ObservableProperty] public partial string AvgSessionDurationText { get; private set; } = "–";
+    [ObservableProperty] public partial string AvgSessionTurnsText { get; private set; } = "–";
+    [ObservableProperty] public partial string AvgSessionCostText { get; private set; } = "–";
 
-    /// <summary>Editable copies for the Limits page NumberBoxes, in millions of tokens.</summary>
-    [ObservableProperty] public partial double Budget5hMillions { get; set; }
-    [ObservableProperty] public partial double BudgetWeekMillions { get; set; }
+    private IReadOnlyList<SessionRow> _allSessions = Array.Empty<SessionRow>();
 
     public UsagePressure? LastPressure { get; private set; }
 
     public MainViewModel(DispatcherQueue dispatcher)
     {
         _engine = new AnalysisEngine();
-        Budget5hMillions = _engine.Settings.FiveHourTokenBudget / 1_000_000.0;
-        BudgetWeekMillions = _engine.Settings.WeeklyTokenBudget / 1_000_000.0;
         DataSourceText = $"Data source: {_engine.ClaudeDirectory}";
         InitInsights();
 
@@ -118,15 +126,6 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
-    [RelayCommand]
-    public async Task SaveBudgetsAsync()
-    {
-        _engine.Settings.FiveHourTokenBudget = (long)(Math.Max(0, Budget5hMillions) * 1_000_000);
-        _engine.Settings.WeeklyTokenBudget = (long)(Math.Max(0, BudgetWeekMillions) * 1_000_000);
-        _engine.Settings.Save();
-        await RefreshAsync();
-    }
-
     private void ApplySnapshot(UsageSnapshot s, UsagePressure p)
     {
         LastPressure = p;
@@ -140,9 +139,8 @@ public partial class MainViewModel : ObservableObject
 
         TotalTokensText = Formatting.CompactTokens(s.GrandTotal.Total);
         TotalDetail = Detail(s.GrandTotal, s.TotalEstimatedCostUsd, s.HasUnknownCost);
-        TotalCostText = s.HasUnknownCost
-            ? $"{Formatting.CompactUsd(s.TotalEstimatedCostUsd)}+ (some models unpriced)"
-            : Formatting.CompactUsd(s.TotalEstimatedCostUsd);
+        TotalCostText = Formatting.CompactUsd(s.TotalEstimatedCostUsd) + (s.HasUnknownCost ? "+" : "");
+        TotalCostNote = s.HasUnknownCost ? "some models have no price, so the real figure is higher" : "at API list prices";
 
         var rl = s.RateLimits;
         var live = rl is not null;
@@ -180,7 +178,7 @@ public partial class MainViewModel : ObservableObject
         var parts = new List<string>(2);
         if (p.FiveHourFraction is { } five) parts.Add($"5h {five:P0}");
         if (p.WeeklyFraction is { } week) parts.Add($"7d {week:P0}");
-        PressureText = parts.Count > 0 ? string.Join("  ·  ", parts) : "set budgets in Limits";
+        PressureText = parts.Count > 0 ? string.Join("  ·  ", parts) : "no limit data";
 
         if (live)
         {
@@ -218,13 +216,64 @@ public partial class MainViewModel : ObservableObject
                 $"{(double)m.Totals.Total / grandTotal:P0}"))
             .ToList();
 
-        Sessions = s.Sessions.Select(ss => new SessionRow(
-            ss.SessionId.Length > 8 ? ss.SessionId[..8] : ss.SessionId,
-            ss.ProjectDisplayName,
-            ss.StartedAt.LocalDateTime.ToString("yyyy-MM-dd HH:mm"),
-            ss.Messages.ToString(),
-            Formatting.CompactTokens(ss.Totals.Total),
-            ss.HasUnknownCost ? "n/a" : Formatting.CompactUsd(ss.EstimatedCostUsd))).ToList();
+        BuildSessions(s);
+        BuildBreakdownCharts(s);
+    }
+
+    partial void OnSessionFilterChanged(string value) => ApplySessionFilter();
+
+    private void BuildSessions(UsageSnapshot s)
+    {
+        _allSessions = s.Sessions.Select(ss =>
+        {
+            var shortId = ss.SessionId.Length > 8 ? ss.SessionId[..8] : ss.SessionId;
+            var meta = new[] { ss.ProjectDisplayName, ss.GitBranch is { } b ? "⎇ " + b : null, ShortModel(ss.PrimaryModel), shortId }
+                .Where(x => !string.IsNullOrEmpty(x));
+            var cacheRead = ss.Totals.Total > 0 ? (double)ss.Totals.CacheRead / ss.Totals.Total : 0;
+            return new SessionRow(
+                ss.Title ?? "Untitled session",
+                string.Join("  ·  ", meta),
+                ss.StartedAt.LocalDateTime.ToString("MMM d, HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+                DurationText(ss.Duration),
+                ss.Messages.ToString("N0"),
+                ss.ToolCalls.ToString("N0"),
+                Formatting.CompactTokens(ss.Totals.Total),
+                $"peak ctx {Formatting.CompactTokens(ss.PeakContextTokens)} · {cacheRead:P0} cache",
+                ss.HasUnknownCost ? "n/a" : Formatting.CompactUsd(ss.EstimatedCostUsd),
+                ss.SessionId)
+            {
+                SearchText = $"{ss.Title} {ss.ProjectDisplayName} {ss.GitBranch} {ss.PrimaryModel} {ss.SessionId}",
+            };
+        }).ToList();
+        ApplySessionFilter();
+
+        var recent = s.Sessions.Where(ss => ss.StartedAt >= s.AsOf.AddDays(-30)).ToList();
+        SessionsCountText = recent.Count.ToString("N0");
+        SessionsCountCaption = $"{s.Sessions.Count:N0} all time";
+        AvgSessionDurationText = recent.Count > 0 ? DurationText(TimeSpan.FromTicks((long)recent.Average(x => x.Duration.Ticks))) : "–";
+        AvgSessionTurnsText = recent.Count > 0 ? $"{recent.Average(x => x.Messages):N0}" : "–";
+        AvgSessionCostText = recent.Count > 0 ? Formatting.CompactUsd(recent.Average(x => x.EstimatedCostUsd)) : "–";
+    }
+
+    private void ApplySessionFilter()
+    {
+        var f = SessionFilter.Trim();
+        Sessions = f.Length == 0
+            ? _allSessions
+            : _allSessions.Where(r => r.SearchText.Contains(f, StringComparison.OrdinalIgnoreCase)).ToList();
+    }
+
+    private static string DurationText(TimeSpan d) =>
+        d.TotalMinutes < 1 ? "<1m"
+        : d.TotalHours < 1 ? $"{(int)d.TotalMinutes}m"
+        : d.TotalDays < 1 ? $"{(int)d.TotalHours}h {d.Minutes:D2}m"
+        : $"{(int)d.TotalDays}d {d.Hours}h";
+
+    /// <summary>"claude-opus-4-1-20250805" → "opus-4-1".</summary>
+    internal static string ShortModel(string model)
+    {
+        var m = model.StartsWith("claude-", StringComparison.OrdinalIgnoreCase) ? model[7..] : model;
+        return System.Text.RegularExpressions.Regex.Replace(m, @"-\d{8}$", "");
     }
 
     private static string Detail(UsageTotals t, double cost, bool unknown) =>

@@ -120,7 +120,6 @@ public sealed partial class MainWindow : Window
             "projects" => typeof(ProjectsPage),
             "models" => typeof(ModelsPage),
             "sessions" => typeof(SessionsPage),
-            "limits" => typeof(LimitsPage),
             "insights" => typeof(InsightsPage),
             _ => typeof(DashboardPage),
         };

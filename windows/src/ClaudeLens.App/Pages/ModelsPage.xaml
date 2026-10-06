@@ -5,52 +5,97 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:vm="using:ClaudeLens.App.ViewModels"
+    xmlns:lvc="using:LiveChartsCore.SkiaSharpView.WinUI"
     mc:Ignorable="d">
 
-    <Grid Padding="24,16">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
-
-        <TextBlock Text="Models" Style="{StaticResource TitleTextBlockStyle}" />
-        <Grid Grid.Row="1" Padding="12,8" ColumnSpacing="12">
+    <ScrollViewer Padding="24,16">
+        <Grid>
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="2*" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" MaxWidth="1240" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <TextBlock Text="Model" Style="{StaticResource HeaderRowText}" Grid.Column="0" />
-            <TextBlock Text="Tokens" Style="{StaticResource HeaderRowText}" Grid.Column="1" />
-            <TextBlock Text="Share" Style="{StaticResource HeaderRowText}" Grid.Column="2" />
-            <TextBlock Text="Est. cost" Style="{StaticResource HeaderRowText}" Grid.Column="3" />
-        </Grid>
+        <StackPanel Spacing="12">
 
-        <ListView Grid.Row="2" ItemsSource="{x:Bind Vm.Models, Mode=OneWay}" SelectionMode="None">
-            <ListView.ItemContainerStyle>
-                <Style TargetType="ListViewItem">
-                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                    <Setter Property="Padding" Value="12,6" />
-                </Style>
-            </ListView.ItemContainerStyle>
-            <ListView.ItemTemplate>
-                <DataTemplate x:DataType="vm:ModelRow" xmlns:vm="using:ClaudeLens.App.ViewModels">
-                    <Grid ColumnSpacing="12">
+            <StackPanel>
+                <TextBlock Text="Models" Style="{StaticResource TitleTextBlockStyle}" />
+                <TextBlock Text="Charts cover the last 30 days at API list prices · the table is all time" Style="{StaticResource MetricDetail}" />
+            </StackPanel>
+
+            <Grid ColumnSpacing="12" RowSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="2*" />
+                    <ColumnDefinition Width="3*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Border Style="{StaticResource CardPanel}" Grid.Row="0" Grid.Column="0">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="Share of est. cost" Style="{StaticResource HeaderRowText}" />
+                        <lvc:PieChart Height="250" Series="{x:Bind Vm.ModelShareSeries, Mode=OneWay}" LegendPosition="Right" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource CardPanel}" Grid.Row="0" Grid.Column="1">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="Average est. cost per turn" Style="{StaticResource HeaderRowText}" />
+                        <lvc:CartesianChart Height="{x:Bind Vm.ModelPerTurnHeight, Mode=OneWay}"
+                                            Series="{x:Bind Vm.ModelPerTurnSeries, Mode=OneWay}"
+                                            XAxes="{x:Bind Vm.ModelPerTurnXAxes, Mode=OneWay}"
+                                            YAxes="{x:Bind Vm.ModelPerTurnYAxes, Mode=OneWay}" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CardPanel}" Grid.Row="1" Grid.ColumnSpan="2">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="Daily est. cost by model" Style="{StaticResource HeaderRowText}" />
+                        <lvc:CartesianChart Height="250"
+                                            Series="{x:Bind Vm.ModelDailySeries, Mode=OneWay}"
+                                            XAxes="{x:Bind Vm.ModelDailyXAxes, Mode=OneWay}"
+                                            YAxes="{x:Bind Vm.ModelDailyYAxes, Mode=OneWay}"
+                                            LegendPosition="Top" />
+                    </StackPanel>
+                </Border>
+
+            </Grid>
+
+            <Border Style="{StaticResource CardPanel}" Padding="4,8">
+                <StackPanel>
+                    <Grid Padding="12,4,12,8" ColumnSpacing="12">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="2*" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="{x:Bind Model}" Style="{StaticResource RowText}" Grid.Column="0" />
-                        <TextBlock Text="{x:Bind Tokens}" Style="{StaticResource RowText}" Grid.Column="1" />
-                        <TextBlock Text="{x:Bind Share}" Style="{StaticResource RowText}" Grid.Column="2" />
-                        <TextBlock Text="{x:Bind Cost}" Style="{StaticResource RowText}" Grid.Column="3" />
+                        <TextBlock Text="Model" Style="{StaticResource HeaderRowText}" Grid.Column="0" />
+                        <TextBlock Text="Tokens" Style="{StaticResource HeaderRowText}" Grid.Column="1" />
+                        <TextBlock Text="Share" Style="{StaticResource HeaderRowText}" Grid.Column="2" />
+                        <TextBlock Text="Est. cost" Style="{StaticResource HeaderRowText}" Grid.Column="3" />
                     </Grid>
-                </DataTemplate>
-            </ListView.ItemTemplate>
-        </ListView>
-    </Grid>
+                    <ItemsControl ItemsSource="{x:Bind Vm.Models, Mode=OneWay}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ModelRow">
+                                <Grid ColumnSpacing="12" Padding="12,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="2*" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{x:Bind Model}" Style="{StaticResource RowText}" Grid.Column="0" />
+                                    <TextBlock Text="{x:Bind Tokens}" Style="{StaticResource RowText}" Grid.Column="1" />
+                                    <TextBlock Text="{x:Bind Share}" Style="{StaticResource RowText}" Grid.Column="2" />
+                                    <TextBlock Text="{x:Bind Cost}" Style="{StaticResource RowText}" Grid.Column="3" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+        </Grid>
+    </ScrollViewer>
 </Page>
