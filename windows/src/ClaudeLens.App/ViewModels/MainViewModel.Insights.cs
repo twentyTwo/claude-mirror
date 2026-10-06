@@ -7,8 +7,9 @@ namespace ClaudeLens.App.ViewModels;
 
 public sealed record InsightRow(
     string Category, string Title, string Detail, string ImpactLabel, Brush ImpactBrush,
-    IReadOnlyList<string> Evidence, IReadOnlyList<string> Actions, string Expected)
+    IReadOnlyList<string> Evidence, IReadOnlyList<string> Actions, string Expected, string NextStep)
 {
+    public bool HasNextStep => NextStep.Length > 0;
     public bool HasDetail => Detail.Length > 0;
     public bool HasEvidence => Evidence.Count > 0;
     public bool HasActions => Actions.Count > 0;
@@ -16,7 +17,7 @@ public sealed record InsightRow(
     public bool HasMore => HasEvidence || HasDetail;
 }
 
-/// <summary>Insights page: local rule-based tips plus on-demand personalized tips from the Claude Code CLI.</summary>
+/// <summary>AI Insights page: local rule-based "what to do" plus on-demand personalized tips from the Claude Code CLI.</summary>
 public partial class MainViewModel
 {
     public static readonly string[] InsightsModels = ["sonnet", "haiku", "opus"];
@@ -142,5 +143,6 @@ public partial class MainViewModel
         },
         i.Evidence.Select(e => "•  " + e).ToList(),
         i.Actions.Take(3).Select((a, n) => $"{n + 1}.  {a}").ToList(),
-        i.Expected ?? "");
+        i.Expected ?? "",
+        i.Actions.FirstOrDefault() ?? "");
 }

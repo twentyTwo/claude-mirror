@@ -8,21 +8,29 @@
     xmlns:lvc="using:LiveChartsCore.SkiaSharpView.WinUI"
     mc:Ignorable="d">
 
-    <ScrollViewer Padding="24,16">
-        <StackPanel Spacing="16" MaxWidth="1000" HorizontalAlignment="Left">
+    <Page.Resources>
+        <Style x:Key="KpiValue" TargetType="TextBlock" BasedOn="{StaticResource MetricValue}">
+            <Setter Property="FontSize" Value="28" />
+        </Style>
+    </Page.Resources>
 
+    <ScrollViewer Padding="24,16">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MaxWidth="1240" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+        <StackPanel Spacing="12">
+
+            <!-- Windows and totals -->
             <Grid ColumnSpacing="12">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
 
-                <Border Style="{StaticResource CardPanel}" Grid.Row="0" Grid.Column="0">
+                <Border Style="{StaticResource CardPanel}" Grid.Column="0">
                     <StackPanel Spacing="4">
                         <TextBlock Text="Last 5 hours" Style="{StaticResource HeaderRowText}" />
                         <TextBlock Text="{x:Bind Vm.FiveHourTokens, Mode=OneWay}" Style="{StaticResource MetricValue}" />
@@ -32,7 +40,7 @@
                     </StackPanel>
                 </Border>
 
-                <Border Style="{StaticResource CardPanel}" Grid.Row="0" Grid.Column="1">
+                <Border Style="{StaticResource CardPanel}" Grid.Column="1">
                     <StackPanel Spacing="4">
                         <TextBlock Text="Last 7 days" Style="{StaticResource HeaderRowText}" />
                         <TextBlock Text="{x:Bind Vm.SevenDayTokens, Mode=OneWay}" Style="{StaticResource MetricValue}" />
@@ -42,13 +50,56 @@
                     </StackPanel>
                 </Border>
 
-                <Border Style="{StaticResource CardPanel}" Grid.Row="0" Grid.Column="2">
+                <Border Style="{StaticResource CardPanel}" Grid.Column="2">
                     <StackPanel Spacing="4">
                         <TextBlock Text="All time" Style="{StaticResource HeaderRowText}" />
                         <TextBlock Text="{x:Bind Vm.TotalTokensText, Mode=OneWay}" Style="{StaticResource MetricValue}" />
                         <TextBlock Text="{x:Bind Vm.TotalDetail, Mode=OneWay}" Style="{StaticResource MetricDetail}" />
                         <TextBlock Text="Estimated cost" Style="{StaticResource HeaderRowText}" Margin="0,10,0,0" />
                         <TextBlock Text="{x:Bind Vm.TotalCostText, Mode=OneWay}" FontSize="20" FontWeight="SemiBold" />
+                        <TextBlock Text="{x:Bind Vm.TotalCostNote, Mode=OneWay}" Style="{StaticResource MetricDetail}" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- KPI tiles (last 30 days) -->
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Border Style="{StaticResource CardPanel}" Grid.Column="0">
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Plan capacity used" Style="{StaticResource HeaderRowText}" />
+                        <TextBlock Text="{x:Bind Vm.KpiWeeklyText, Mode=OneWay}" Style="{StaticResource KpiValue}" />
+                        <ProgressBar Value="{x:Bind Vm.KpiWeeklyValue, Mode=OneWay}" Maximum="100" />
+                        <TextBlock Text="{x:Bind Vm.KpiWeeklyCaption, Mode=OneWay}" Style="{StaticResource MetricDetail}" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CardPanel}" Grid.Column="1">
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="This week" Style="{StaticResource HeaderRowText}" />
+                        <TextBlock Text="{x:Bind Vm.KpiWeekText, Mode=OneWay}" Style="{StaticResource KpiValue}" />
+                        <ProgressBar Value="{x:Bind Vm.KpiWeekValue, Mode=OneWay}" Maximum="100" />
+                        <TextBlock Text="{x:Bind Vm.KpiWeekCaption, Mode=OneWay}" Style="{StaticResource MetricDetail}" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CardPanel}" Grid.Column="2">
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Usage on Opus" Style="{StaticResource HeaderRowText}" />
+                        <TextBlock Text="{x:Bind Vm.KpiOpusText, Mode=OneWay}" Style="{StaticResource KpiValue}" />
+                        <ProgressBar Value="{x:Bind Vm.KpiOpusValue, Mode=OneWay}" Maximum="100" />
+                        <TextBlock Text="share of usage · last 30 days" Style="{StaticResource MetricDetail}" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CardPanel}" Grid.Column="3">
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Heavy-context usage" Style="{StaticResource HeaderRowText}" />
+                        <TextBlock Text="{x:Bind Vm.KpiContextText, Mode=OneWay}" Style="{StaticResource KpiValue}" />
+                        <ProgressBar Value="{x:Bind Vm.KpiContextValue, Mode=OneWay}" Maximum="100" />
+                        <TextBlock Text="from turns over 150K tokens" Style="{StaticResource MetricDetail}" />
                     </StackPanel>
                 </Border>
             </Grid>
@@ -57,15 +108,91 @@
                 <StackPanel Spacing="12">
                     <TextBlock Text="Daily token usage (last 30 days)" Style="{StaticResource HeaderRowText}" />
                     <lvc:CartesianChart
-                        Height="260"
+                        Height="240"
                         Series="{x:Bind Vm.DailySeries, Mode=OneWay}"
                         XAxes="{x:Bind Vm.DailyXAxes, Mode=OneWay}"
                         YAxes="{x:Bind Vm.DailyYAxes, Mode=OneWay}" />
                 </StackPanel>
             </Border>
 
+            <!-- Limit charts -->
+            <Grid ColumnSpacing="12" RowSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Border Style="{StaticResource CardPanel}" Grid.Row="0" Grid.Column="0">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="Weekly limit used" Style="{StaticResource HeaderRowText}" />
+                        <lvc:CartesianChart Height="230" Visibility="{x:Bind Vm.HasWeeklyChart, Mode=OneWay}"
+                                            Series="{x:Bind Vm.WeeklySeries, Mode=OneWay}"
+                                            XAxes="{x:Bind Vm.WeeklyXAxes, Mode=OneWay}"
+                                            YAxes="{x:Bind Vm.WeeklyYAxes, Mode=OneWay}"
+                                            Sections="{x:Bind Vm.WeeklySections, Mode=OneWay}"
+                                            LegendPosition="Top" />
+                        <TextBlock Text="Needs live limit data from Claude Code." Style="{StaticResource MetricDetail}"
+                                   Visibility="{x:Bind Vm.NoWeeklyChart, Mode=OneWay}" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource CardPanel}" Grid.Row="0" Grid.Column="1">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="{x:Bind Vm.WindowsTitle, Mode=OneWay}" Style="{StaticResource HeaderRowText}" />
+                        <lvc:CartesianChart Height="230" Visibility="{x:Bind Vm.HasWindowsChart, Mode=OneWay}"
+                                            Series="{x:Bind Vm.WindowsSeries, Mode=OneWay}"
+                                            XAxes="{x:Bind Vm.WindowsXAxes, Mode=OneWay}"
+                                            YAxes="{x:Bind Vm.WindowsYAxes, Mode=OneWay}"
+                                            Sections="{x:Bind Vm.WindowsSections, Mode=OneWay}"
+                                            LegendPosition="Top" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource CardPanel}" Grid.Row="1" Grid.Column="0">
+                    <!-- Header on top, grid in the middle, summary + legend pinned to the bottom of the card. -->
+                    <Grid RowSpacing="8">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="When you work · turns by weekday and hour" Style="{StaticResource HeaderRowText}" />
+                        <!-- Contribution-style activity grid, built in code-behind; scales to the card width. -->
+                        <Viewbox Grid.Row="1" Stretch="Uniform" StretchDirection="Both" HorizontalAlignment="Left" VerticalAlignment="Top"
+                                 MaxHeight="230" Margin="0,4,0,0">
+                            <Grid x:Name="RhythmCells" />
+                        </Viewbox>
+                        <Grid Grid.Row="2" ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{x:Bind Vm.RhythmSummary, Mode=OneWay}" Style="{StaticResource MetricDetail}" VerticalAlignment="Center" />
+                            <StackPanel x:Name="RhythmLegend" Grid.Column="1" Orientation="Horizontal" Spacing="3" VerticalAlignment="Center" />
+                        </Grid>
+                    </Grid>
+                </Border>
+
+                <Border Style="{StaticResource CardPanel}" Grid.Row="1" Grid.Column="1">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="Usage by context size per turn" Style="{StaticResource HeaderRowText}" />
+                        <lvc:CartesianChart Height="230"
+                                            Series="{x:Bind Vm.ContextSeries, Mode=OneWay}"
+                                            XAxes="{x:Bind Vm.ContextXAxes, Mode=OneWay}"
+                                            YAxes="{x:Bind Vm.ContextYAxes, Mode=OneWay}"
+                                            LegendPosition="Top" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <TextBlock Text="{x:Bind Vm.LimitsSourceText, Mode=OneWay}" Style="{StaticResource MetricDetail}" />
             <TextBlock Text="{x:Bind Vm.TierText, Mode=OneWay}" Style="{StaticResource MetricDetail}" />
             <TextBlock Text="{x:Bind Vm.DataSourceText, Mode=OneWay}" Style="{StaticResource MetricDetail}" />
         </StackPanel>
+        </Grid>
     </ScrollViewer>
 </Page>

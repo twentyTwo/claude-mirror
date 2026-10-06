@@ -124,7 +124,7 @@ credentials are ever sent anywhere else.
   pressure only when no rate-limit cache exists.
 - `PricingOverridePath` — path to a custom `pricing.json`.
 - `Plan` (`Unknown` / `Pro` / `Max5x` / `Max20x`) and `InsightsModel` (`sonnet` /
-  `haiku` / `opus`) — set from the Insights page.
+  `haiku` / `opus`) — set from the AI Insights page.
 - `ClaudeCliPath` — path to the `claude` executable when it isn't on `PATH`.
 
 ## Repo layout

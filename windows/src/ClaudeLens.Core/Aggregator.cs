@@ -12,7 +12,8 @@ public static class Aggregator
         string? userRateLimitTier = null,
         string? organizationRateLimitTier = null,
         TimeZoneInfo? timeZone = null,
-        RateLimitInfo? rateLimits = null)
+        RateLimitInfo? rateLimits = null,
+        IReadOnlyDictionary<string, string>? sessionTitles = null)
     {
         timeZone ??= TimeZoneInfo.Local;
         var daily = new Dictionary<DateTime, List<UsageRecord>>();
@@ -60,15 +61,25 @@ public static class Aggregator
             .Select(kv =>
             {
                 var t = TotalsOf(kv.Value, cost);
+                var full = ProjectPathOf(kv.Value);
                 return new SessionSummary(
                     SessionId: kv.Key,
-                    ProjectDisplayName: ProjectOf(kv.Value),
+                    ProjectDisplayName: TranscriptLoader.FriendlyName(full),
                     StartedAt: kv.Value.Min(r => r.Timestamp),
                     EndedAt: kv.Value.Max(r => r.Timestamp),
                     Messages: kv.Value.Count,
                     Totals: t.Totals,
                     EstimatedCostUsd: t.Cost,
-                    HasUnknownCost: t.Unknown);
+                    HasUnknownCost: t.Unknown)
+                {
+                    Title = sessionTitles is not null && sessionTitles.TryGetValue(kv.Key, out var title) ? title : null,
+                    ProjectFullPath = full,
+                    GitBranch = kv.Value.LastOrDefault(r => r.GitBranch is not null)?.GitBranch,
+                    PrimaryModel = kv.Value.Where(r => !r.Model.StartsWith('<'))
+                        .GroupBy(r => r.Model).OrderByDescending(g => g.Count()).FirstOrDefault()?.Key ?? "",
+                    ToolCalls = kv.Value.Sum(r => r.ToolCalls),
+                    PeakContextTokens = kv.Value.Max(r => r.InputTokens + r.CacheReadTokens + r.CacheCreationTokens),
+                };
             })
             .OrderByDescending(s => s.StartedAt)
             .ToList();
@@ -133,12 +144,9 @@ public static class Aggregator
     private static string NormalizePath(string path) =>
         path.Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar).TrimEnd(Path.DirectorySeparatorChar).ToUpperInvariant();
 
-    private static string ProjectOf(IReadOnlyList<UsageRecord> records)
-    {
-        var cwd = records.FirstOrDefault(r => !string.IsNullOrEmpty(r.SessionCwd))?.SessionCwd;
-        var path = cwd ?? TranscriptLoader.DecodeProjectFolder(records[0].ProjectFolder);
-        return TranscriptLoader.FriendlyName(path);
-    }
+    private static string ProjectPathOf(IReadOnlyList<UsageRecord> records) =>
+        records.FirstOrDefault(r => !string.IsNullOrEmpty(r.SessionCwd))?.SessionCwd
+        ?? TranscriptLoader.DecodeProjectFolder(records[0].ProjectFolder);
 
     private static void Add<TKey>(Dictionary<TKey, List<UsageRecord>> map, TKey key, UsageRecord record) where TKey : notnull
     {

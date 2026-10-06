@@ -38,6 +38,11 @@ public static class TranscriptParser
             var sessionId = GetString(root, "sessionId") ?? string.Empty;
             var uuid = GetString(root, "uuid") ?? string.Empty;
             var cwd = GetString(root, "cwd");
+            var branch = GetString(root, "gitBranch");
+            var toolCalls = 0;
+            if (msg.TryGetProperty("content", out var content) && content.ValueKind == JsonValueKind.Array)
+                foreach (var block in content.EnumerateArray())
+                    if (block.ValueKind == JsonValueKind.Object && GetString(block, "type") == "tool_use") toolCalls++;
 
             return new UsageRecord(
                 Timestamp: ts,
@@ -49,7 +54,39 @@ public static class TranscriptParser
                 InputTokens: GetInt64(usage, "input_tokens"),
                 OutputTokens: GetInt64(usage, "output_tokens"),
                 CacheCreationTokens: GetInt64(usage, "cache_creation_input_tokens"),
-                CacheReadTokens: GetInt64(usage, "cache_read_input_tokens"));
+                CacheReadTokens: GetInt64(usage, "cache_read_input_tokens"),
+                GitBranch: string.IsNullOrEmpty(branch) || branch == "HEAD" ? null : branch,
+                ToolCalls: toolCalls);
+        }
+    }
+
+    /// <summary>
+    /// Session title from an <c>ai-title</c> line (Claude Code's generated title) or a
+    /// <c>custom-title</c> line (set by the user, which wins). Null for any other line.
+    /// </summary>
+    public static (string SessionId, string Title, bool IsCustom)? ParseTitle(string line)
+    {
+        var isCustom = line.Contains("\"custom-title\"", StringComparison.Ordinal);
+        if (!isCustom && !line.Contains("\"ai-title\"", StringComparison.Ordinal)) return null;
+        try
+        {
+            using var doc = JsonDocument.Parse(line);
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object) return null;
+            var type = GetString(root, "type");
+            var title = type switch
+            {
+                "custom-title" => GetString(root, "customTitle"),
+                "ai-title" => GetString(root, "aiTitle"),
+                _ => null,
+            };
+            var sessionId = GetString(root, "sessionId");
+            if (string.IsNullOrWhiteSpace(title) || string.IsNullOrEmpty(sessionId)) return null;
+            return (sessionId, title.Trim(), type == "custom-title");
+        }
+        catch (JsonException)
+        {
+            return null;
         }
     }
 
