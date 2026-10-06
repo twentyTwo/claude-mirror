@@ -18,10 +18,17 @@ public sealed class TranscriptLoader
     /// <summary>Number of records dropped as duplicates on the last load.</summary>
     public int DuplicateRecords { get; private set; }
 
+    /// <summary>Session titles (sessionId → title) found on the last load.</summary>
+    public IReadOnlyDictionary<string, string> SessionTitles => _titles;
+
+    private readonly Dictionary<string, string> _titles = new(StringComparer.OrdinalIgnoreCase);
+
     public IReadOnlyList<UsageRecord> LoadAll(string claudeDirectory)
     {
         SkippedLines = 0;
         DuplicateRecords = 0;
+        _titles.Clear();
+        var customTitles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         var projectsDir = Path.Combine(claudeDirectory, "projects");
         if (!Directory.Exists(projectsDir)) return Array.Empty<UsageRecord>();
@@ -37,7 +44,17 @@ public sealed class TranscriptLoader
                 foreach (var line in File.ReadLines(file))
                 {
                     var record = TranscriptParser.ParseLine(line, folderName);
-                    if (record is null) { SkippedLines++; continue; }
+                    if (record is null)
+                    {
+                        // Titles are rewritten as a session evolves: keep the latest, a user-set one beats generated ones.
+                        if (TranscriptParser.ParseTitle(line) is { } t)
+                        {
+                            if (t.IsCustom) customTitles.Add(t.SessionId);
+                            if (t.IsCustom || !customTitles.Contains(t.SessionId)) _titles[t.SessionId] = t.Title;
+                        }
+                        else SkippedLines++;
+                        continue;
+                    }
 
                     if (!string.IsNullOrEmpty(record.Uuid) &&
                         seen.Add((record.SessionId, record.Uuid)) is false)

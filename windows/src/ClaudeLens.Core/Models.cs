@@ -13,7 +13,9 @@ public sealed record UsageRecord(
     long InputTokens,
     long OutputTokens,
     long CacheCreationTokens,
-    long CacheReadTokens)
+    long CacheReadTokens,
+    string? GitBranch = null,
+    int ToolCalls = 0)
 {
     public long TotalTokens => InputTokens + OutputTokens + CacheCreationTokens + CacheReadTokens;
 }
@@ -48,7 +50,19 @@ public sealed record SessionSummary(
     int Messages,
     UsageTotals Totals,
     double EstimatedCostUsd,
-    bool HasUnknownCost);
+    bool HasUnknownCost)
+{
+    /// <summary>Claude Code's generated (or user-set) session title, when the transcript has one.</summary>
+    public string? Title { get; init; }
+    public string ProjectFullPath { get; init; } = "";
+    public string? GitBranch { get; init; }
+    /// <summary>Model that produced the most turns in the session.</summary>
+    public string PrimaryModel { get; init; } = "";
+    public int ToolCalls { get; init; }
+    /// <summary>Largest context (input + cache) seen on a single turn.</summary>
+    public long PeakContextTokens { get; init; }
+    public TimeSpan Duration => EndedAt - StartedAt;
+}
 
 /// <summary>Token usage inside a rolling window ending at "now" (5-hour or 7-day).</summary>
 public sealed record WindowUsage(string Label, DateTimeOffset WindowStart, UsageTotals Totals, double EstimatedCostUsd, bool HasUnknownCost);

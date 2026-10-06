@@ -26,7 +26,7 @@ public sealed class AnalysisEngine
             ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         var (userTier, orgTier) = Aggregator.ReadRateLimitTiers(home);
         var rateLimits = RateLimitReader.Read(home);
-        return Aggregator.Build(records, now.Value, Cost, userTier, orgTier, rateLimits: rateLimits);
+        return Aggregator.Build(records, now.Value, Cost, userTier, orgTier, rateLimits: rateLimits, sessionTitles: _loader.SessionTitles);
     }
 
     /// <summary>Real cached limits when available; otherwise the user's token budgets.</summary>
