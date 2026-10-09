@@ -15,7 +15,8 @@ public sealed record UsageRecord(
     long CacheCreationTokens,
     long CacheReadTokens,
     string? GitBranch = null,
-    int ToolCalls = 0)
+    int ToolCalls = 0,
+    string? ResponseId = null)
 {
     public long TotalTokens => InputTokens + OutputTokens + CacheCreationTokens + CacheReadTokens;
 }

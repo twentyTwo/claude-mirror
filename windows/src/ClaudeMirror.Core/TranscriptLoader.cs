@@ -4,8 +4,9 @@ namespace ClaudeMirror.Core;
 
 /// <summary>
 /// Discovers and loads Claude Code transcript files from
-/// <c>~/.claude/projects/&lt;encoded-cwd&gt;/*.jsonl</c>, de-duplicating on
-/// (sessionId, uuid).
+/// <c>~/.claude/projects/&lt;encoded-cwd&gt;/**/*.jsonl</c>, de-duplicating on
+/// (sessionId, uuid) and merging the per-content-block lines of one API response
+/// (same message id + request id) into a single record.
 /// </summary>
 public sealed class TranscriptLoader
 {
@@ -35,11 +36,13 @@ public sealed class TranscriptLoader
 
         var records = new List<UsageRecord>();
         var seen = new HashSet<(string SessionId, string Uuid)>();
+        var byResponse = new Dictionary<string, int>(StringComparer.Ordinal);
 
         foreach (var projectDir in Directory.EnumerateDirectories(projectsDir))
         {
             var folderName = Path.GetFileName(projectDir);
-            foreach (var file in Directory.EnumerateFiles(projectDir, "*.jsonl"))
+            // Subagent transcripts live in <session>/subagents/*.jsonl and are billed like any other turn.
+            foreach (var file in Directory.EnumerateFiles(projectDir, "*.jsonl", SearchOption.AllDirectories))
             {
                 foreach (var line in File.ReadLines(file))
                 {
@@ -61,6 +64,27 @@ public sealed class TranscriptLoader
                     {
                         DuplicateRecords++;
                         continue;
+                    }
+
+                    // Further lines of an already-seen API response: fold them into the first one.
+                    // Usage is repeated on each line, but the final output count may only appear on the last.
+                    if (record.ResponseId is { } rid)
+                    {
+                        if (byResponse.TryGetValue(rid, out var idx))
+                        {
+                            var first = records[idx];
+                            records[idx] = first with
+                            {
+                                InputTokens = Math.Max(first.InputTokens, record.InputTokens),
+                                OutputTokens = Math.Max(first.OutputTokens, record.OutputTokens),
+                                CacheCreationTokens = Math.Max(first.CacheCreationTokens, record.CacheCreationTokens),
+                                CacheReadTokens = Math.Max(first.CacheReadTokens, record.CacheReadTokens),
+                                ToolCalls = first.ToolCalls + record.ToolCalls,
+                            };
+                            DuplicateRecords++;
+                            continue;
+                        }
+                        byResponse[rid] = records.Count;
                     }
                     records.Add(record);
                 }

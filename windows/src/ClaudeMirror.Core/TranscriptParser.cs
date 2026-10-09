@@ -39,6 +39,10 @@ public static class TranscriptParser
             var uuid = GetString(root, "uuid") ?? string.Empty;
             var cwd = GetString(root, "cwd");
             var branch = GetString(root, "gitBranch");
+            // One API response is written as several lines (one per content block), each with its
+            // own uuid but the same message id + request id and a copy of the usage block.
+            var messageId = GetString(msg, "id");
+            var responseId = string.IsNullOrEmpty(messageId) ? null : messageId + ":" + GetString(root, "requestId");
             var toolCalls = 0;
             if (msg.TryGetProperty("content", out var content) && content.ValueKind == JsonValueKind.Array)
                 foreach (var block in content.EnumerateArray())
@@ -56,7 +60,8 @@ public static class TranscriptParser
                 CacheCreationTokens: GetInt64(usage, "cache_creation_input_tokens"),
                 CacheReadTokens: GetInt64(usage, "cache_read_input_tokens"),
                 GitBranch: string.IsNullOrEmpty(branch) || branch == "HEAD" ? null : branch,
-                ToolCalls: toolCalls);
+                ToolCalls: toolCalls,
+                ResponseId: responseId);
         }
     }
 
