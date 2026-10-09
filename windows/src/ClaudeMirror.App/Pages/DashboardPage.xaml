@@ -213,7 +213,7 @@
                 </StackPanel>
             </Border>
 
-            <!-- Limit charts -->
+            <!-- Limit charts: weekly and context size side by side, the 5-hour timeline full width below. -->
             <Grid ColumnSpacing="12" RowSpacing="12">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -240,46 +240,24 @@
 
                 <Border Style="{StaticResource CardPanel}" Grid.Row="0" Grid.Column="1">
                     <StackPanel Spacing="8">
-                        <TextBlock Text="{x:Bind Vm.WindowsTitle, Mode=OneWay}" Style="{StaticResource HeaderRowText}" />
-                        <lvc:CartesianChart Height="230" Visibility="{x:Bind Vm.HasWindowsChart, Mode=OneWay}"
-                                            Series="{x:Bind Vm.WindowsSeries, Mode=OneWay}"
-                                            XAxes="{x:Bind Vm.WindowsXAxes, Mode=OneWay}"
-                                            YAxes="{x:Bind Vm.WindowsYAxes, Mode=OneWay}"
-                                            Sections="{x:Bind Vm.WindowsSections, Mode=OneWay}"
+                        <TextBlock Text="Share of usage by context size per turn" Style="{StaticResource HeaderRowText}" />
+                        <lvc:CartesianChart Height="230"
+                                            Series="{x:Bind Vm.ContextSeries, Mode=OneWay}"
+                                            XAxes="{x:Bind Vm.ContextXAxes, Mode=OneWay}"
+                                            YAxes="{x:Bind Vm.ContextYAxes, Mode=OneWay}"
                                             LegendPosition="Top" />
                     </StackPanel>
                 </Border>
 
-                <Border Style="{StaticResource CardPanel}" Grid.Row="1" Grid.Column="0">
-                    <!-- Header on top, grid in the middle, summary + legend pinned to the bottom of the card. -->
-                    <Grid RowSpacing="8">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="*" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-                        <TextBlock Text="When you work · turns by weekday and hour" Style="{StaticResource HeaderRowText}" />
-                        <!-- Contribution-style activity grid, built in code-behind; scales to the card width. -->
-                        <Viewbox Grid.Row="1" Stretch="Uniform" StretchDirection="Both" HorizontalAlignment="Left" VerticalAlignment="Top"
-                                 MaxHeight="230" Margin="0,4,0,0">
-                            <Grid x:Name="RhythmCells" />
-                        </Viewbox>
-                        <Grid Grid.Row="2" ColumnSpacing="8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="{x:Bind Vm.RhythmSummary, Mode=OneWay}" Style="{StaticResource MetricDetail}" VerticalAlignment="Center" />
-                            <StackPanel x:Name="RhythmLegend" Grid.Column="1" Orientation="Horizontal" Spacing="3" VerticalAlignment="Center" />
-                        </Grid>
-                    </Grid>
-                </Border>
-
-                <Border Style="{StaticResource CardPanel}" Grid.Row="1" Grid.Column="1">
+                <Border Style="{StaticResource CardPanel}" Grid.Row="1" Grid.ColumnSpan="2">
                     <StackPanel Spacing="8">
-                        <TextBlock Text="Share of usage by context size per turn" Style="{StaticResource HeaderRowText}" />
-                        <lvc:PieChart Height="230" Series="{x:Bind Vm.ContextSeries, Mode=OneWay}" LegendPosition="Right" />
-                        <TextBlock Text="Orange = turns carrying 150K+ tokens of context" Style="{StaticResource MetricDetail}" />
+                        <TextBlock Text="{x:Bind Vm.WindowsTitle, Mode=OneWay}" Style="{StaticResource HeaderRowText}" />
+                        <lvc:CartesianChart Height="{x:Bind Vm.WindowsChartHeight, Mode=OneWay}" Visibility="{x:Bind Vm.HasWindowsChart, Mode=OneWay}"
+                                            Series="{x:Bind Vm.WindowsSeries, Mode=OneWay}"
+                                            XAxes="{x:Bind Vm.WindowsXAxes, Mode=OneWay}"
+                                            YAxes="{x:Bind Vm.WindowsYAxes, Mode=OneWay}"
+                                            Sections="{x:Bind Vm.WindowsSections, Mode=OneWay}"
+                                            LegendPosition="{x:Bind Vm.WindowsLegend, Mode=OneWay}" TooltipPosition="Hidden" />
                     </StackPanel>
                 </Border>
             </Grid>

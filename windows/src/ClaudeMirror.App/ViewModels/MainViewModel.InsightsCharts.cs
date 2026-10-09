@@ -14,21 +14,18 @@ namespace ClaudeMirror.App.ViewModels;
 
 /// <summary>
 /// Chart colors per theme from the validated dataviz reference palette. Blue/Orange/Aqua are categorical
-/// slots 1-3 (all-pairs pass in both modes); <see cref="Heat"/> is the activity-grid scale (empty cell + 4 ordinal
-/// blue steps, lightest/darkest clamped to stay visible on the card); <see cref="Categorical"/> is the full fixed 8-slot order for
+/// slots 1-3 (all-pairs pass in both modes); <see cref="Categorical"/> is the full fixed 8-slot order for
 /// stacked/legend charts (adjacent pairs pass), assigned in order and never cycled — extras fold into Muted "Other".
 /// </summary>
-public sealed record ChartPalette(SKColor Blue, SKColor Orange, SKColor Aqua, SKColor Muted, SKColor Text, SKColor Grid, SKColor Surface, SKColor[] Heat, SKColor[] Categorical)
+public sealed record ChartPalette(SKColor Blue, SKColor Orange, SKColor Aqua, SKColor Muted, SKColor Text, SKColor Grid, SKColor Surface, SKColor[] Categorical)
 {
     public static ChartPalette ForTheme(bool dark) => dark
         ? new(new(0x39, 0x87, 0xE5), new(0xD9, 0x59, 0x26), new(0x19, 0x9E, 0x70), new(0x6B, 0x6A, 0x66),
               new(0xC3, 0xC2, 0xB7), new(0x3A, 0x3A, 0x37), new(0x2B, 0x2B, 0x2B),
-              [new(0x3A, 0x3D, 0x42), new(0x18, 0x4F, 0x95), new(0x2A, 0x78, 0xD6), new(0x6D, 0xA7, 0xEC), new(0xB7, 0xD3, 0xF6)],
               [new(0x39, 0x87, 0xE5), new(0xD9, 0x59, 0x26), new(0x19, 0x9E, 0x70), new(0xC9, 0x85, 0x00),
                new(0xD5, 0x51, 0x81), new(0x00, 0x83, 0x00), new(0x90, 0x85, 0xE9), new(0xE6, 0x67, 0x67)])
         : new(new(0x2A, 0x78, 0xD6), new(0xEB, 0x68, 0x34), new(0x1B, 0xAF, 0x7A), new(0xB8, 0xB7, 0xB2),
               new(0x52, 0x51, 0x4E), new(0xE5, 0xE4, 0xE0), new(0xFF, 0xFF, 0xFF),
-              [new(0xEB, 0xED, 0xF0), new(0x86, 0xB6, 0xEF), new(0x39, 0x87, 0xE5), new(0x1C, 0x5C, 0xAB), new(0x0D, 0x36, 0x6B)],
               [new(0x2A, 0x78, 0xD6), new(0xEB, 0x68, 0x34), new(0x1B, 0xAF, 0x7A), new(0xED, 0xA1, 0x00),
                new(0xE8, 0x7B, 0xA4), new(0x00, 0x83, 0x00), new(0x4A, 0x3A, 0xA7), new(0xE3, 0x49, 0x48)]);
 }
@@ -61,10 +58,10 @@ public partial class MainViewModel
     [ObservableProperty] public partial ICartesianAxis[] WindowsXAxes { get; private set; } = [];
     [ObservableProperty] public partial ICartesianAxis[] WindowsYAxes { get; private set; } = [];
     [ObservableProperty] public partial IEnumerable<IChartElement> WindowsSections { get; private set; } = [];
+    [ObservableProperty] public partial double WindowsChartHeight { get; private set; } = 230;
+    /// <summary>A single series is named by the title; only the near-limit split needs a legend.</summary>
+    [ObservableProperty] public partial LiveChartsCore.Measure.LegendPosition WindowsLegend { get; private set; } = LiveChartsCore.Measure.LegendPosition.Hidden;
 
-    /// <summary>Turns per [weekday Mon=0][hour], drawn as a contribution-style grid on the Dashboard.</summary>
-    [ObservableProperty] public partial int[][] RhythmGrid { get; private set; } = [];
-    [ObservableProperty] public partial string RhythmSummary { get; private set; } = "";
 
     [ObservableProperty] public partial ISeries[] ProjectsSeries { get; private set; } = [];
     [ObservableProperty] public partial ICartesianAxis[] ProjectsXAxes { get; private set; } = [];
@@ -72,13 +69,14 @@ public partial class MainViewModel
     [ObservableProperty] public partial double ProjectsChartHeight { get; private set; } = 200;
 
     [ObservableProperty] public partial ISeries[] ContextSeries { get; private set; } = [];
+    [ObservableProperty] public partial ICartesianAxis[] ContextXAxes { get; private set; } = [];
+    [ObservableProperty] public partial ICartesianAxis[] ContextYAxes { get; private set; } = [];
 
     private void BuildInsightCharts(UsageProfile p)
     {
         BuildKpis(p);
         BuildWeeklyChart(p);
         BuildWindowsChart(p);
-        BuildRhythmChart(p);
         BuildProjectsChart(p);
         BuildContextChart(p);
     }
@@ -133,48 +131,54 @@ public partial class MainViewModel
         WeeklySections = [LimitLine(100, "weekly limit")];
     }
 
+    /// <summary>
+    /// 5-hour windows as a timeline of horizontal bars, newest on top (rows are drawn bottom-up, so the
+    /// oldest-first list lands right). Each row label carries the window's use, so no tooltip is needed;
+    /// near-limit windows are orange.
+    /// </summary>
     private void BuildWindowsChart(UsageProfile p)
     {
         var blocks = p.FiveHourBlocks;
         HasWindowsChart = blocks.Count > 0;
         if (!HasWindowsChart) return;
 
-        var labels = blocks.Select(b => b.Start.ToLocalTime().ToString("ddd HH:mm", CultureInfo.InvariantCulture)).ToArray();
+        string When(WindowBlock b) => b.Start.ToLocalTime().ToString("ddd HH:mm", CultureInfo.InvariantCulture);
+        string[] labels;
         if (p.FiveHourCalibrated)
         {
             var values = blocks.Select(b => b.EstimatedPercent!.Value).ToArray();
-            WindowsTitle = "5-hour windows · last 7 days";
-            WindowsSeries =
-            [
-                Dots("Under 90%", values, v => v < 90, Colors.Blue, v => $"{v:0.#}% of 5-hour limit"),
-                Dots("90%+ (near limit)", values, v => v >= 90, Colors.Orange, v => $"{v:0.#}% of 5-hour limit"),
-            ];
-            WindowsYAxes = [PercentAxis(Math.Max(110, Math.Ceiling((values.Max() + 10) / 10) * 10))];
-            WindowsSections = [LimitLine(100, "5-hour limit")];
+            WindowsTitle = "5-hour windows · last 7 days · % of the 5-hour limit";
+            labels = blocks.Select(b => $"{When(b)} · {b.EstimatedPercent:0}%").ToArray();
+            WindowsSeries = values.Any(v => v >= 90)
+                ? [Timeline("Under 90%", values, v => v < 90, Colors.Blue), Timeline("90%+ (near limit)", values, v => v >= 90, Colors.Orange)]
+                : [Timeline("Usage", values, _ => true, Colors.Blue)];
+            var max = Math.Max(110, Math.Ceiling((values.Max() + 10) / 10) * 10);
+            WindowsXAxes = [new Axis
+            {
+                MinLimit = 0, MaxLimit = max, MinStep = 25, ForceStepToMin = true, Labeler = v => $"{v:0}%", TextSize = 11,
+                LabelsPaint = Paint(Colors.Text), SeparatorsPaint = Paint(Colors.Grid, 1),
+            }];
+            WindowsSections = [TargetLine(100, "5-hour limit")];
         }
         else
         {
-            WindowsTitle = "5-hour windows · last 7 days (API-price estimate)";
-            WindowsSeries = [Dots("Usage", blocks.Select(b => b.CostUsd).ToArray(), _ => true, Colors.Blue, Formatting.CompactUsd)];
-            WindowsYAxes = [new Axis { MinLimit = 0, Labeler = v => Formatting.CompactUsd(v), TextSize = 11, LabelsPaint = Paint(Colors.Text), SeparatorsPaint = Paint(Colors.Grid, 1) }];
+            WindowsTitle = "5-hour windows · last 7 days · API-price estimate";
+            labels = blocks.Select(b => $"{When(b)} · {Formatting.CompactUsd(b.CostUsd)}").ToArray();
+            WindowsSeries = [Timeline("Usage", blocks.Select(b => b.CostUsd).ToArray(), _ => true, Colors.Blue)];
+            WindowsXAxes = [new Axis
+            {
+                MinLimit = 0, Labeler = v => $"${v:N0}", TextSize = 11,
+                LabelsPaint = Paint(Colors.Text), SeparatorsPaint = Paint(Colors.Grid, 1),
+            }];
             WindowsSections = [];
         }
-        WindowsXAxes = [CategoryAxis(labels, rotate: labels.Length > 8)];
-    }
-
-    private void BuildRhythmChart(UsageProfile p)
-    {
-        RhythmGrid = p.TurnsByWeekdayHour;
-        var total = p.TurnsByWeekdayHour.Sum(row => row.Sum());
-        if (total == 0)
+        WindowsYAxes = [new Axis
         {
-            RhythmSummary = "No turns in the last 30 days";
-            return;
-        }
-        var (wd, h) = Enumerable.Range(0, 7).SelectMany(d => Enumerable.Range(0, 24).Select(x => (d, x)))
-            .MaxBy(c => p.TurnsByWeekdayHour[c.d][c.x]);
-        var day = CultureInfo.InvariantCulture.DateTimeFormat.AbbreviatedDayNames[(wd + 1) % 7];
-        RhythmSummary = $"{total:N0} turns in the last 30 days · busiest hour: {day} {h:00}:00";
+            Labels = labels, TextSize = 11, LabelsPaint = Paint(Colors.Text),
+            MinStep = 1, ForceStepToMin = true, ShowSeparatorLines = false,
+        }];
+        WindowsChartHeight = 70 + blocks.Count * 24;
+        WindowsLegend = WindowsSeries.Length > 1 ? LiveChartsCore.Measure.LegendPosition.Top : LiveChartsCore.Measure.LegendPosition.Hidden;
     }
 
     private void BuildProjectsChart(UsageProfile p)
@@ -198,30 +202,17 @@ public partial class MainViewModel
         ProjectsChartHeight = 70 + top.Count * 34;
     }
 
-    /// <summary>
-    /// Shares of usage by context size as a donut: the buckets are parts of one whole. Under 150K in
-    /// muted steps, 150K+ in orange steps, lightest to darkest as context grows.
-    /// </summary>
     private void BuildContextChart(UsageProfile p)
     {
         var buckets = p.ContextBuckets;
-        SKColor[] light = [Colors.Muted.WithAlpha(0x80), Colors.Muted];
-        SKColor[] heavy = [Colors.Orange.WithAlpha(0x80), Colors.Orange.WithAlpha(0xC0), Colors.Orange];
-        int l = 0, h = 0;
-        ContextSeries = buckets.Select(b =>
-        {
-            var color = b.MinTokens < UsageProfile.LargeContextTokens ? light[Math.Min(l++, light.Length - 1)] : heavy[Math.Min(h++, heavy.Length - 1)];
-            return (ISeries)new PieSeries<double>
-            {
-                Name = $"{b.Label}  {b.Share:P0}",
-                Values = [Math.Round(b.Share * 100, 1)],
-                Fill = new SolidColorPaint(color),
-                Stroke = Paint(Colors.Surface, 2),
-                InnerRadius = 60,
-                HoverPushout = 5,
-                ToolTipLabelFormatter = pt => $"{pt.Coordinate.PrimaryValue:0.#}% of usage · {b.Turns:N0} turns",
-            };
-        }).ToArray();
+        double Share(ContextBucket b) => Math.Round(b.Share * 100, 1);
+        ContextSeries =
+        [
+            Stacked("Under 150K", buckets.Select(b => b.MinTokens < UsageProfile.LargeContextTokens ? Share(b) : 0).ToArray(), Colors.Muted, "% of usage"),
+            Stacked("150K+ context", buckets.Select(b => b.MinTokens >= UsageProfile.LargeContextTokens ? Share(b) : 0).ToArray(), Colors.Orange, "% of usage"),
+        ];
+        ContextXAxes = [CategoryAxis(buckets.Select(b => b.Label).ToArray())];
+        ContextYAxes = [PercentAxis(null)];
     }
 
     // ── Building blocks ──────────────────────────────────────────────────────
@@ -239,15 +230,15 @@ public partial class MainViewModel
             : $"{pt.Coordinate.PrimaryValue:0.#}{(unit is null ? "" : " " + unit)}",
     };
 
-    /// <summary>One dot per item, at its index on a category axis; items failing the filter are left out.</summary>
-    private static ScatterSeries<ObservablePoint> Dots(string name, double[] values, Func<double, bool> include, SKColor color, Func<double, string> format) => new()
+    /// <summary>One horizontal bar per item; items failing the filter are left empty so two series can share the rows.</summary>
+    private static StackedRowSeries<double> Timeline(string name, double[] values, Func<double, bool> include, SKColor color) => new()
     {
         Name = name,
-        Values = values.Select((v, i) => (v, i)).Where(x => include(x.v)).Select(x => new ObservablePoint(x.i, x.v)).ToArray(),
-        GeometrySize = 13,
+        Values = values.Select(v => include(v) ? v : 0).ToArray(),
         Fill = new SolidColorPaint(color),
-        Stroke = Paint(Colors.Surface, 2),
-        YToolTipLabelFormatter = pt => format(pt.Coordinate.PrimaryValue),
+        Rx = 3,
+        Ry = 3,
+        MaxBarWidth = 14,
     };
 
     private static StackedRowSeries<double> Row(string name, double[] values, SKColor color) => new()

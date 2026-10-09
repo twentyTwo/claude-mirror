@@ -76,8 +76,9 @@ ZIP avoids that entirely; revisit MSIX if a real code-signing certificate shows 
     reset, all-time tokens, estimated cost) and habits (average plan capacity used,
     Opus share, heavy-context share, sessions in 30 days); token breakdowns are in the
     tooltips — then charts in the form that fits each: daily tokens over 30 days as an
-    area, weekly limit used as columns with the projection, 5-hour windows as dots
-    against the limit, a weekday × hour heat map, and context size as a donut.
+    area, weekly limit used as columns with the projection, share of usage by context
+    size as columns (150K+ highlighted), and the last 7 days' 5-hour windows as a
+    timeline of bars, newest on top, against the 5-hour limit.
 - **Projects / Models / Sessions** — usage broken down per working directory, per
   model, and per conversation session.
 - **Limits** — the live rate-limit numbers, where they come from, and optional token
