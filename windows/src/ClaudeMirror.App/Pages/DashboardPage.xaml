@@ -277,12 +277,9 @@
 
                 <Border Style="{StaticResource CardPanel}" Grid.Row="1" Grid.Column="1">
                     <StackPanel Spacing="8">
-                        <TextBlock Text="Usage by context size per turn" Style="{StaticResource HeaderRowText}" />
-                        <lvc:CartesianChart Height="230"
-                                            Series="{x:Bind Vm.ContextSeries, Mode=OneWay}"
-                                            XAxes="{x:Bind Vm.ContextXAxes, Mode=OneWay}"
-                                            YAxes="{x:Bind Vm.ContextYAxes, Mode=OneWay}"
-                                            LegendPosition="Top" />
+                        <TextBlock Text="Share of usage by context size per turn" Style="{StaticResource HeaderRowText}" />
+                        <lvc:PieChart Height="230" Series="{x:Bind Vm.ContextSeries, Mode=OneWay}" LegendPosition="Right" />
+                        <TextBlock Text="Orange = turns carrying 150K+ tokens of context" Style="{StaticResource MetricDetail}" />
                     </StackPanel>
                 </Border>
             </Grid>

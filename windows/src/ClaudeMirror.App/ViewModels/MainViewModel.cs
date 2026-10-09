@@ -310,40 +310,46 @@ public partial class MainViewModel : ObservableObject
     private static string ResetLine(DateTimeOffset? resetsAt) =>
         resetsAt is { } r ? $"\nresets {r.LocalDateTime.ToString("ddd HH:mm", System.Globalization.CultureInfo.InvariantCulture)}" : "";
 
+    /// <summary>Daily tokens as an area: a trend over time, with idle days drawn as zero rather than skipped.</summary>
     private void BuildChart(UsageSnapshot s)
     {
-        var last30 = s.Daily.TakeLast(30).ToList();
-        var labels = last30.Select(d => d.Date.ToString("MM/dd")).ToArray();
-        var values = last30.Select(d => (double)d.Totals.Total).ToArray();
+        var byDay = s.Daily.ToDictionary(d => d.Date.Date, d => (double)d.Totals.Total);
+        var last = s.AsOf.LocalDateTime.Date;
+        var days = Enumerable.Range(0, 30).Select(i => last.AddDays(i - 29)).ToArray();
+        var values = days.Select(d => byDay.TryGetValue(d, out var v) ? v : 0).ToArray();
+        var labels = days.Select(d => d.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture)).ToArray();
 
-        DailySeries = new ISeries[]
-        {
-            new ColumnSeries<double>
+        DailySeries =
+        [
+            new LineSeries<double>
             {
                 Values = values,
                 Name = "Tokens",
-                Fill = new SolidColorPaint(new SKColor(0x5B, 0x9B, 0xD5, 0xFF)),
-                MaxBarWidth = 24,
+                Stroke = new SolidColorPaint(Colors.Blue) { StrokeThickness = 2 },
+                Fill = new SolidColorPaint(Colors.Blue.WithAlpha(0x40)),
+                GeometrySize = 0,
+                LineSmoothness = 0.2,
+                YToolTipLabelFormatter = pt => Formatting.CompactTokens((long)pt.Coordinate.PrimaryValue) + " tokens",
             },
-        };
-        DailyXAxes = new ICartesianAxis[]
-        {
+        ];
+        DailyXAxes =
+        [
+            // A label every 5 days is enough to place a point in time; no rotated labels.
             new Axis
             {
-                Labels = labels,
-                TextSize = 11,
-                LabelsRotation = 60,
+                Labeler = v => (int)Math.Round(v) is var i && i >= 0 && i < labels.Length && (labels.Length - 1 - i) % 5 == 0 ? labels[i] : "",
+                MinStep = 1, ForceStepToMin = true, TextSize = 11, ShowSeparatorLines = false,
+                LabelsPaint = new SolidColorPaint(Colors.Text),
             },
-        };
-        DailyYAxes = new ICartesianAxis[]
-        {
+        ];
+        DailyYAxes =
+        [
             new Axis
             {
-                TextSize = 11,
-                Labeler = v => Formatting.CompactTokens((long)v),
-                MinLimit = 0,
+                TextSize = 11, MinLimit = 0, Labeler = v => Formatting.CompactTokens((long)v),
+                LabelsPaint = new SolidColorPaint(Colors.Text), SeparatorsPaint = new SolidColorPaint(Colors.Grid) { StrokeThickness = 1 },
             },
-        };
+        ];
     }
 
     private static SolidColorBrush NewBrush(byte a, byte r, byte g, byte b) =>

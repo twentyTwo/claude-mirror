@@ -72,8 +72,6 @@ public partial class MainViewModel
     [ObservableProperty] public partial double ProjectsChartHeight { get; private set; } = 200;
 
     [ObservableProperty] public partial ISeries[] ContextSeries { get; private set; } = [];
-    [ObservableProperty] public partial ICartesianAxis[] ContextXAxes { get; private set; } = [];
-    [ObservableProperty] public partial ICartesianAxis[] ContextYAxes { get; private set; } = [];
 
     private void BuildInsightCharts(UsageProfile p)
     {
@@ -148,8 +146,8 @@ public partial class MainViewModel
             WindowsTitle = "5-hour windows · last 7 days";
             WindowsSeries =
             [
-                Stacked("Under 90%", values.Select(v => v < 90 ? v : 0).ToArray(), Colors.Blue, "% of 5-hour limit"),
-                Stacked("90%+ (near limit)", values.Select(v => v >= 90 ? v : 0).ToArray(), Colors.Orange, "% of 5-hour limit"),
+                Dots("Under 90%", values, v => v < 90, Colors.Blue, v => $"{v:0.#}% of 5-hour limit"),
+                Dots("90%+ (near limit)", values, v => v >= 90, Colors.Orange, v => $"{v:0.#}% of 5-hour limit"),
             ];
             WindowsYAxes = [PercentAxis(Math.Max(110, Math.Ceiling((values.Max() + 10) / 10) * 10))];
             WindowsSections = [LimitLine(100, "5-hour limit")];
@@ -157,7 +155,7 @@ public partial class MainViewModel
         else
         {
             WindowsTitle = "5-hour windows · last 7 days (API-price estimate)";
-            WindowsSeries = [Stacked("Usage", blocks.Select(b => b.CostUsd).ToArray(), Colors.Blue, null, usd: true)];
+            WindowsSeries = [Dots("Usage", blocks.Select(b => b.CostUsd).ToArray(), _ => true, Colors.Blue, Formatting.CompactUsd)];
             WindowsYAxes = [new Axis { MinLimit = 0, Labeler = v => Formatting.CompactUsd(v), TextSize = 11, LabelsPaint = Paint(Colors.Text), SeparatorsPaint = Paint(Colors.Grid, 1) }];
             WindowsSections = [];
         }
@@ -200,17 +198,30 @@ public partial class MainViewModel
         ProjectsChartHeight = 70 + top.Count * 34;
     }
 
+    /// <summary>
+    /// Shares of usage by context size as a donut: the buckets are parts of one whole. Under 150K in
+    /// muted steps, 150K+ in orange steps, lightest to darkest as context grows.
+    /// </summary>
     private void BuildContextChart(UsageProfile p)
     {
         var buckets = p.ContextBuckets;
-        double Share(ContextBucket b) => Math.Round(b.Share * 100, 1);
-        ContextSeries =
-        [
-            Stacked("Under 150K", buckets.Select(b => b.MinTokens < UsageProfile.LargeContextTokens ? Share(b) : 0).ToArray(), Colors.Muted, "% of usage"),
-            Stacked("150K+ context", buckets.Select(b => b.MinTokens >= UsageProfile.LargeContextTokens ? Share(b) : 0).ToArray(), Colors.Orange, "% of usage"),
-        ];
-        ContextXAxes = [CategoryAxis(buckets.Select(b => b.Label).ToArray())];
-        ContextYAxes = [PercentAxis(null)];
+        SKColor[] light = [Colors.Muted.WithAlpha(0x80), Colors.Muted];
+        SKColor[] heavy = [Colors.Orange.WithAlpha(0x80), Colors.Orange.WithAlpha(0xC0), Colors.Orange];
+        int l = 0, h = 0;
+        ContextSeries = buckets.Select(b =>
+        {
+            var color = b.MinTokens < UsageProfile.LargeContextTokens ? light[Math.Min(l++, light.Length - 1)] : heavy[Math.Min(h++, heavy.Length - 1)];
+            return (ISeries)new PieSeries<double>
+            {
+                Name = $"{b.Label}  {b.Share:P0}",
+                Values = [Math.Round(b.Share * 100, 1)],
+                Fill = new SolidColorPaint(color),
+                Stroke = Paint(Colors.Surface, 2),
+                InnerRadius = 60,
+                HoverPushout = 5,
+                ToolTipLabelFormatter = pt => $"{pt.Coordinate.PrimaryValue:0.#}% of usage · {b.Turns:N0} turns",
+            };
+        }).ToArray();
     }
 
     // ── Building blocks ──────────────────────────────────────────────────────
@@ -226,6 +237,17 @@ public partial class MainViewModel
         YToolTipLabelFormatter = pt => pt.Coordinate.PrimaryValue <= 0 ? ""
             : usd ? Formatting.CompactUsd(pt.Coordinate.PrimaryValue)
             : $"{pt.Coordinate.PrimaryValue:0.#}{(unit is null ? "" : " " + unit)}",
+    };
+
+    /// <summary>One dot per item, at its index on a category axis; items failing the filter are left out.</summary>
+    private static ScatterSeries<ObservablePoint> Dots(string name, double[] values, Func<double, bool> include, SKColor color, Func<double, string> format) => new()
+    {
+        Name = name,
+        Values = values.Select((v, i) => (v, i)).Where(x => include(x.v)).Select(x => new ObservablePoint(x.i, x.v)).ToArray(),
+        GeometrySize = 13,
+        Fill = new SolidColorPaint(color),
+        Stroke = Paint(Colors.Surface, 2),
+        YToolTipLabelFormatter = pt => format(pt.Coordinate.PrimaryValue),
     };
 
     private static StackedRowSeries<double> Row(string name, double[] values, SKColor color) => new()
