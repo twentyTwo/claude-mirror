@@ -77,6 +77,7 @@ public static class InsightsEngine
         CacheRebuilds(p, cost, list);
         ContextSize(p, cost, list);
         HeavySession(p, cost, list);
+        Coach(CoachEngine.Build(p, cost), list);
 
         return list
             .OrderByDescending(i => i.Impact)
@@ -519,6 +520,52 @@ public static class InsightsEngine
             Actions = ["Split work into focused sessions: one feature or bug per session.",
                        "When a session passes ~100 turns, /compact or start a new one with a short summary."],
         });
+    }
+
+    // ── Companion: weekday rhythm, idle hours, fresh context ────────────────
+
+    private static void Coach(CoachReport c, List<Insight> list)
+    {
+        if (c.Weekdays is { } w)
+        {
+            list.Add(new Insight("Utilization", w.Headline, w.Guidance, InsightImpact.Info)
+            {
+                Evidence = [$"Average per weekday: {string.Join(" · ", w.Days.Select(d => d.AvgPercent is { } pc ? $"{d.Label} {pc:0}%" : $"{d.Label} {d.Share:P0}"))}"],
+                Actions = [$"Keep hands-on, interactive work for {WeekdayName(w.Heaviest)}s and queue hand-off tasks for {WeekdayName(w.Lightest)}s.",
+                           "Keep a short backlog of well-specified tasks (tests, refactors, docs) ready for quiet days.",
+                           "Check the weekly meter the day before your reset and spend what's left."],
+            });
+        }
+
+        if (c.Quiet is { } q)
+        {
+            list.Add(new Insight("Utilization", q.Headline, q.Guidance, InsightImpact.Low)
+            {
+                Evidence = [$"Under 1% of your turns fall between {q.StartHour:00}:00 and {(q.StartHour + q.Hours) % 24:00}:00 ({q.Hours}h)",
+                            $"Five-hour windows opened per active day: {q.WindowsPerActiveDay:0.#}"],
+                Actions = ["Before you stop for the day, start a long, self-checking task in its own git worktree (\"implement X, run the tests, fix failures\").",
+                           "Or schedule a headless run: Task Scheduler → claude -p \"<task>\" --permission-mode acceptEdits in the project folder.",
+                           "Review the result first thing next morning with a fresh 5-hour window."],
+                Expected = "Work gets done in hours that are otherwise unused, without touching your daytime 5-hour windows.",
+            });
+        }
+
+        if (c.Context is { } x && x.SessionsPastFresh > 0)
+        {
+            var evidence = new List<string>
+            {
+                $"{x.SessionsPastFresh} sessions passed {Formatting.CompactTokens(x.FreshAtTokens)} context; {x.TurnsPastFresh:N0} turns ran beyond it ({x.ShareOfUsagePastFresh:P0} of usage)",
+            };
+            if (x.MedianTurnsToFresh is { } n) evidence.Add($"Your sessions typically reach {Formatting.CompactTokens(x.FreshAtTokens)} after {n} turns");
+            if (x.CostMultiplier is { } m) evidence.Add($"A turn past {Formatting.CompactTokens(x.FreshAtTokens)} costs ~{m:0.#}× a turn under 50K");
+            list.Add(new Insight("Habits", x.Headline, x.Guidance,
+                x.ShareOfUsagePastFresh > 0.5 ? InsightImpact.Medium : InsightImpact.Low)
+            {
+                Evidence = evidence,
+                Actions = x.Techniques.Take(3).ToList(),
+                Expected = "Each turn re-reads less, so the same limits cover more work.",
+            });
+        }
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────

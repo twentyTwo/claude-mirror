@@ -69,6 +69,7 @@ public partial class MainViewModel
         var profile = UsageProfile.Build(_lastSnapshot, _engine.Cost);
         RuleInsights = InsightsEngine.Analyze(profile, _engine.Cost, _engine.Settings.Plan).Select(ToRow).ToList();
         BuildInsightCharts(profile);
+        BuildCoach(profile);
     }
 
     [RelayCommand(IncludeCancelCommand = true)]

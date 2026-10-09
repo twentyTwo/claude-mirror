@@ -48,6 +48,29 @@ if (args.Contains("--insights") || args.Contains("--insights-ai"))
     }
 }
 
+if (args.Contains("--coach"))
+{
+    var coach = CoachEngine.Build(UsageProfile.Build(snapshot, engine.Cost), engine.Cost);
+    Console.WriteLine();
+    Console.WriteLine("Coach:");
+    foreach (var (headline, guidance) in new (string?, string?)[]
+             {
+                 (coach.Headroom?.Headline, coach.Headroom?.Guidance),
+                 (coach.Weekdays?.Headline, coach.Weekdays?.Guidance),
+                 (coach.Quiet?.Headline, coach.Quiet?.Guidance),
+                 (coach.Context?.Headline, coach.Context?.Guidance),
+             })
+    {
+        if (headline is null) continue;
+        Console.WriteLine($"  {headline}");
+        Console.WriteLine($"      {guidance}");
+    }
+    if (coach.Weekdays is { } w)
+        Console.WriteLine($"  Weekdays: {string.Join("  ", w.Days.Select(d => $"{d.Label} {(d.AvgPercent is { } pc ? $"{pc:0}%" : $"{d.Share:P0}")}"))}");
+    if (coach.Context is { } c)
+        Console.WriteLine($"  Context growth (turn: median/p75): {string.Join("  ", c.Growth.Select(g => $"{g.Turn}: {Formatting.CompactTokens(g.Median)}/{Formatting.CompactTokens(g.Upper)}"))}");
+}
+
 static void PrintInsight(Insight i)
 {
     Console.WriteLine($"  [{i.Impact,-6}] {i.Category,-11} {i.Title}");

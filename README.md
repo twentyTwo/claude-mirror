@@ -22,7 +22,8 @@ dotnet test windows/tests/ClaudeMirror.Core.Tests
 
 # quick CLI summary of your usage (same engine as the app)
 dotnet run --project windows/tools/ClaudeMirror.Cli
-#   add --insights for the local tips, --insights-ai to also ask Claude
+#   add --insights for the local tips, --coach for the companion summary,
+#   --insights-ai to also ask Claude
 ```
 
 `dotnet run` launches the app unpackaged-with-identity (debug). Closing the window
@@ -58,8 +59,21 @@ ZIP avoids that entirely; revisit MSIX if a real code-signing certificate shows 
 
 ## What it shows
 
-- **Dashboard** — last-5-hours and last-7-days windows with the *real* utilization
-  percent and reset times, all-time totals, estimated cost, and a 30-day daily chart.
+- **Dashboard** — leads with guidance, numbers second:
+  - *This week*: how much of the weekly limit is still free vs. how much of the week
+    is gone, what that allows per day, and how many of your typical days it covers
+    (or that you're on pace to run out, and what daily pace keeps you under).
+  - *When you work*: your busiest and quietest weekday (as % of the weekly limit),
+    and when to check the meter before the reset.
+  - *Unused hours*: the daily stretch where no 5-hour window is ever opened, and how
+    to put it to work (a long task in its own worktree, or a scheduled `claude -p`).
+  - *Fresh context*: the context size to start fresh at (100K), how many turns your
+    sessions take to get there, what turns past it cost, and a "How to start fresh"
+    list (hand-off file + `/clear`, focused `/compact`, subagents, Esc Esc rewind…).
+  - Charts for average usage per weekday and how context grows per turn (median and
+    75th percentile vs. the start-fresh line), then the raw numbers: last-5-hours and
+    last-7-days windows with the *real* utilization percent and reset times, all-time
+    totals, estimated cost, and a 30-day daily chart.
 - **Projects / Models / Sessions** — usage broken down per working directory, per
   model, and per conversation session.
 - **Limits** — the live rate-limit numbers, where they come from, and optional token

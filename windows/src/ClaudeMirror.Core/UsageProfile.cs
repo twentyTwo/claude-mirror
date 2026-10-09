@@ -53,6 +53,8 @@ public sealed class UsageProfile
 
     /// <summary>Up to 4 completed weeks plus the current one, oldest first (empty without weekly limit data).</summary>
     public required IReadOnlyList<WeekEstimate> Weeks { get; init; }
+    /// <summary>API-price dollars per percent of the weekly limit, calibrated on the current week (null without enough data).</summary>
+    public double? WeeklyCostPerPercent { get; init; }
     /// <summary>5-hour windows opened in the last 7 days, oldest first.</summary>
     public required IReadOnlyList<WindowBlock> FiveHourBlocks { get; init; }
     public bool FiveHourCalibrated { get; init; }
@@ -138,7 +140,8 @@ public sealed class UsageProfile
             WeeklyResetsAt = weeklyReset,
             FiveHourPercent = fivePct,
             FiveHourResetsAt = fiveReset,
-            Weeks = BuildWeeks(all, now, weeklyPct, weeklyReset, Cost),
+            Weeks = BuildWeeks(all, now, weeklyPct, weeklyReset, Cost, out var weeklyPerPercent),
+            WeeklyCostPerPercent = weeklyPerPercent,
             FiveHourBlocks = BuildBlocks(all, now, fivePct, fiveReset, Cost, out var calibrated),
             FiveHourCalibrated = calibrated,
             TurnsByHour = byHour,
@@ -157,12 +160,13 @@ public sealed class UsageProfile
     }
 
     private static IReadOnlyList<WeekEstimate> BuildWeeks(
-        List<UsageRecord> all, DateTimeOffset now, int? pct, DateTimeOffset? reset, Func<UsageRecord, double> cost)
+        List<UsageRecord> all, DateTimeOffset now, int? pct, DateTimeOffset? reset, Func<UsageRecord, double> cost, out double? perPercent)
     {
+        perPercent = null;
         if (pct is null || reset is null || reset <= now || all.Count == 0) return Array.Empty<WeekEstimate>();
         var currentStart = reset.Value - Week;
         var currentCost = all.Where(r => r.Timestamp >= currentStart && r.Timestamp <= now).Sum(cost);
-        double? perPercent = pct >= MinCalibrationPercent && currentCost > 0 ? currentCost / pct.Value : null;
+        perPercent = pct >= MinCalibrationPercent && currentCost > 0 ? currentCost / pct.Value : null;
 
         var weeks = new List<WeekEstimate>();
         for (int i = 4; i >= 1; i--)
@@ -171,7 +175,7 @@ public sealed class UsageProfile
             var end = start + Week;
             if (end <= all[0].Timestamp) continue; // before Claude Code was in use
             var c = all.Where(r => r.Timestamp >= start && r.Timestamp < end).Sum(cost);
-            weeks.Add(new WeekEstimate(start, end, c, perPercent is { } k ? c / k : null, IsCurrent: false));
+            weeks.Add(new WeekEstimate(start, end, c, perPercent is { } k ? c / k : (double?)null, IsCurrent: false));
         }
         weeks.Add(new WeekEstimate(currentStart, now, currentCost, pct, IsCurrent: true));
         return weeks;

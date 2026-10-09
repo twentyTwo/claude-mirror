@@ -22,6 +22,116 @@
             </Grid.ColumnDefinitions>
         <StackPanel Spacing="12">
 
+            <!-- Companion: where the week stands and what to do about it -->
+            <Border Style="{StaticResource CardPanel}" Padding="20,16">
+                <Grid ColumnSpacing="24" RowSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="3*" />
+                        <ColumnDefinition Width="2*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Spacing="6">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="THIS WEEK" Style="{StaticResource HeaderRowText}" VerticalAlignment="Center" />
+                            <Border Background="{x:Bind Vm.HeadroomBrush, Mode=OneWay}" CornerRadius="10" Padding="8,1" VerticalAlignment="Center">
+                                <TextBlock Text="{x:Bind Vm.HeadroomStatusText, Mode=OneWay}" Foreground="White" FontSize="11" FontWeight="SemiBold" />
+                            </Border>
+                        </StackPanel>
+                        <TextBlock Text="{x:Bind Vm.HeadroomHeadline, Mode=OneWay}" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" />
+                        <TextBlock Text="{x:Bind Vm.HeadroomGuidance, Mode=OneWay}" Style="{StaticResource RowText}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                    </StackPanel>
+                    <!-- Used vs elapsed: when the top bar is shorter than the bottom one, there's room to spare. -->
+                    <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                        <TextBlock Text="{x:Bind Vm.HeadroomUsedText, Mode=OneWay}" Style="{StaticResource MetricDetail}" />
+                        <ProgressBar Value="{x:Bind Vm.HeadroomUsed, Mode=OneWay}" Maximum="100" MinHeight="8" Foreground="{x:Bind Vm.HeadroomBrush, Mode=OneWay}" />
+                        <TextBlock Text="{x:Bind Vm.HeadroomElapsedText, Mode=OneWay}" Style="{StaticResource MetricDetail}" Margin="0,8,0,0" />
+                        <ProgressBar Value="{x:Bind Vm.HeadroomElapsed, Mode=OneWay}" Maximum="100" MinHeight="8" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Border Style="{StaticResource CardPanel}" Grid.Column="0">
+                    <StackPanel Spacing="6">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Glyph="&#xE787;" FontSize="14" Opacity="0.7" />
+                            <TextBlock Text="WHEN YOU WORK" Style="{StaticResource HeaderRowText}" />
+                        </StackPanel>
+                        <TextBlock Text="{x:Bind Vm.WeekdayHeadline, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
+                        <TextBlock Text="{x:Bind Vm.WeekdayGuidance, Mode=OneWay}" Style="{StaticResource MetricDetail}" IsTextSelectionEnabled="True" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CardPanel}" Grid.Column="1">
+                    <StackPanel Spacing="6">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Glyph="&#xE708;" FontSize="14" Opacity="0.7" />
+                            <TextBlock Text="UNUSED HOURS" Style="{StaticResource HeaderRowText}" />
+                        </StackPanel>
+                        <TextBlock Text="{x:Bind Vm.QuietHeadline, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
+                        <TextBlock Text="{x:Bind Vm.QuietGuidance, Mode=OneWay}" Style="{StaticResource MetricDetail}" IsTextSelectionEnabled="True" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CardPanel}" Grid.Column="2">
+                    <StackPanel Spacing="6">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Glyph="&#xE72C;" FontSize="14" Opacity="0.7" />
+                            <TextBlock Text="FRESH CONTEXT" Style="{StaticResource HeaderRowText}" />
+                        </StackPanel>
+                        <TextBlock Text="{x:Bind Vm.ContextHeadline, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
+                        <TextBlock Text="{x:Bind Vm.ContextGuidance, Mode=OneWay}" Style="{StaticResource MetricDetail}" IsTextSelectionEnabled="True" />
+                        <Button Content="How to start fresh" Padding="8,2" FontSize="12" Margin="0,4,0,0">
+                            <Button.Flyout>
+                                <Flyout Placement="Bottom">
+                                    <ScrollViewer MaxWidth="560" MaxHeight="420">
+                                        <ItemsControl ItemsSource="{x:Bind Vm.ContextTechniques, Mode=OneWay}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="x:String">
+                                                    <TextBlock Text="{x:Bind}" Style="{StaticResource RowText}" TextWrapping="Wrap" IsTextSelectionEnabled="True" Margin="0,3" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </Flyout>
+                            </Button.Flyout>
+                        </Button>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Border Style="{StaticResource CardPanel}" Grid.Column="0">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="{x:Bind Vm.WeekdayChartTitle, Mode=OneWay}" Style="{StaticResource HeaderRowText}" />
+                        <lvc:CartesianChart Height="230"
+                                            Series="{x:Bind Vm.WeekdaySeries, Mode=OneWay}"
+                                            XAxes="{x:Bind Vm.WeekdayXAxes, Mode=OneWay}"
+                                            YAxes="{x:Bind Vm.WeekdayYAxes, Mode=OneWay}" />
+                        <TextBlock Text="▲ busiest · ▼ quietest · last 4 weeks" Style="{StaticResource MetricDetail}" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CardPanel}" Grid.Column="1">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="How context grows per turn · last 30 days" Style="{StaticResource HeaderRowText}" />
+                        <lvc:CartesianChart Height="230" Visibility="{x:Bind Vm.HasGrowthChart, Mode=OneWay}"
+                                            Series="{x:Bind Vm.GrowthSeries, Mode=OneWay}"
+                                            XAxes="{x:Bind Vm.GrowthXAxes, Mode=OneWay}"
+                                            YAxes="{x:Bind Vm.GrowthYAxes, Mode=OneWay}"
+                                            Sections="{x:Bind Vm.GrowthSections, Mode=OneWay}"
+                                            LegendPosition="Top" />
+                        <TextBlock Text="Where a line crosses the start-fresh mark, a hand-off and /clear pays off." Style="{StaticResource MetricDetail}" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <TextBlock Text="At a glance" Style="{StaticResource SubtitleTextBlockStyle}" Margin="0,8,0,0" />
             <!-- Windows and totals -->
             <Grid ColumnSpacing="12">
                 <Grid.ColumnDefinitions>
