@@ -28,8 +28,10 @@ public partial class MainViewModel
     private AiInsightsResult? _aiResult;
 
     [ObservableProperty] public partial IReadOnlyList<InsightRow> RuleInsights { get; private set; } = Array.Empty<InsightRow>();
-    [ObservableProperty] public partial IReadOnlyList<InsightRow> AiInsights { get; private set; } = Array.Empty<InsightRow>();
-    [ObservableProperty] public partial string AiSummary { get; private set; } = "";
+    [ObservableProperty] public partial IReadOnlyList<TipRow> TipsLeft { get; private set; } = Array.Empty<TipRow>();
+    [ObservableProperty] public partial IReadOnlyList<TipRow> TipsRight { get; private set; } = Array.Empty<TipRow>();
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasAiSummary))] public partial string AiSummary { get; private set; } = "";
+    public bool HasAiSummary => AiSummary.Length > 0;
     [ObservableProperty] public partial string AiStatusText { get; private set; } = "";
     [ObservableProperty] public partial string AiErrorText { get; private set; } = "";
     [ObservableProperty] public partial bool HasAiError { get; private set; }
@@ -114,12 +116,15 @@ public partial class MainViewModel
         if (_aiResult is not { } r)
         {
             AiSummary = "";
-            AiInsights = Array.Empty<InsightRow>();
+            TipsLeft = TipsRight = Array.Empty<TipRow>();
             AiStatusText = "Not generated yet.";
             return;
         }
         AiSummary = r.Summary;
-        AiInsights = r.Tips.Select(ToRow).ToList();
+        // Two columns, filled alternately so the highest-impact tips sit on top of both.
+        var tips = r.Tips.OrderByDescending(t => t.Impact).Select(ToTip).ToList();
+        TipsLeft = tips.Where((_, i) => i % 2 == 0).ToList();
+        TipsRight = tips.Where((_, i) => i % 2 == 1).ToList();
         var cost = r.CostUsd is { } c ? $" · ~{Formatting.CompactUsd(c)} at API prices" : "";
         AiStatusText = $"Generated {r.GeneratedAt.LocalDateTime:yyyy-MM-dd HH:mm} with {r.Model}{cost}";
     }

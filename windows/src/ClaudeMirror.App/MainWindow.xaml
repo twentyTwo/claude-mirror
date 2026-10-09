@@ -67,9 +67,14 @@
                         <FontIcon Glyph="&#xE8BD;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="AI Insights" Tag="insights">
+                <NavigationViewItem Content="Insights" Tag="insights">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xEA80;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Personalized tips" Tag="tips">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE734;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
             </NavigationView.MenuItems>

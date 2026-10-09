@@ -32,7 +32,14 @@ public sealed class ClaudeInsightsClient
             "actions":{"type":"array","items":{"type":"string"}},
             "expected":{"type":"string"},
             "category":{"type":"string","enum":["Utilization","Cost","Habits"]},
-            "impact":{"type":"string","enum":["high","medium","low"]}},
+            "impact":{"type":"string","enum":["high","medium","low"]},
+            "chart":{"type":"object","properties":{
+              "title":{"type":"string"},
+              "unit":{"type":"string"},
+              "labels":{"type":"array","items":{"type":"string"}},
+              "values":{"type":"array","items":{"type":"number"}},
+              "target":{"type":"number"}},
+              "required":["title","unit","labels","values"]}},
             "required":["title","why","evidence","actions","expected","category","impact"]}}},
          "required":["summary","tips"]}
         """;
@@ -208,10 +215,24 @@ public sealed class ClaudeInsightsClient
                     Evidence = StrArray(t, "evidence"),
                     Actions = StrArray(t, "actions"),
                     Expected = Str(t, "expected") is { Length: > 0 } e ? e : null,
+                    Chart = t.TryGetProperty("chart", out var ch) ? ParseChart(ch) : null,
                 });
             }
         }
         return new AiInsightsResult(now, model, summary, tips, costUsd);
+    }
+
+    /// <summary>A usable chart: 2-12 bars with matching labels and finite values; anything else is dropped.</summary>
+    private static TipChart? ParseChart(JsonElement c)
+    {
+        if (c.ValueKind != JsonValueKind.Object) return null;
+        var labels = StrArray(c, "labels");
+        var values = c.TryGetProperty("values", out var v) && v.ValueKind == JsonValueKind.Array
+            ? v.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.Number).Select(x => x.GetDouble()).ToList()
+            : new List<double>();
+        if (labels.Count != values.Count || labels.Count is < 2 or > 12 || values.Any(x => !double.IsFinite(x))) return null;
+        double? target = c.TryGetProperty("target", out var tg) && tg.ValueKind == JsonValueKind.Number && double.IsFinite(tg.GetDouble()) ? tg.GetDouble() : null;
+        return new TipChart(Str(c, "title") ?? "", Str(c, "unit") ?? "", labels, values, target);
     }
 
     /// <summary>The prompt: instructions plus the aggregated usage summary.</summary>
@@ -226,14 +247,21 @@ public sealed class ClaudeInsightsClient
         they pay for (weekly capacity that would otherwise expire, underused 5-hour windows, idle days)
         without getting locked out at bad times. Second goal: spend fewer tokens on the same work.
 
-        Give 5 to 7 tips. For each tip:
-        - "why": one sentence on why it matters for them.
-        - "evidence": 2-4 short bullet facts quoted from the data (numbers, projects, hours, weekdays,
-          dates). Every number must come from the summary; never invent figures.
-        - "actions": 2-4 concrete steps tailored to their schedule and projects, e.g. "On Thursday
-          evening, before the Friday 14:00 reset, ...", "In bolo, ...", "Around 19:00, ...".
-          Give exact commands where relevant.
-        - "expected": the payoff in one line, quantified from the data where possible.
+        Give 4 to 6 tips. Be brief: the user scans these on a dashboard card, so every word must earn
+        its place. No filler, no restating the title. Plain text only (no markdown).
+        For each tip:
+        - "title": the advice itself in at most 8 words, e.g. "Use the 56% left before Fri 18:00".
+        - "why": one sentence, at most 15 words.
+        - "evidence": 1-2 facts, at most 10 words each, quoted from the data. Every number must come
+          from the summary; never invent figures.
+        - "actions": 1-2 steps, at most 15 words each, tailored to their schedule and projects
+          ("Thu 19:00: run /usage; under 70%, start a test pass in bolo"). Exact commands where relevant.
+        - "expected": the payoff in at most 10 words, quantified where possible.
+        - "chart" (include it whenever a comparison makes the point faster than words): 2-8 bars
+          copied from the summary, e.g. estPercent per week, turns or estPercent per weekday, turns per
+          hour band, usd or Opus share per project. "unit" is a short suffix like "%", "turns" or "$".
+          "target" is an optional reference line (e.g. 80 for a weekly-use goal). Short labels ("Mon",
+          "Sep 18", "bolo"). Never compute values that aren't in the summary.
         At least half the tips should be about utilization (category "Utilization").
 
         Rules:
@@ -244,7 +272,7 @@ public sealed class ClaudeInsightsClient
         - The 5-hour window starts with the first message after the previous window expired.
         - The prompt cache expires after about an hour without activity, independent of the 5-hour window.
         - contextSizeTurns counts turns; "share of usage" figures are cost-weighted. Don't mix the two.
-        - "summary" is 2-3 sentences: how much of the plan they use and the single biggest opportunity.
+        - "summary": at most 2 short sentences (35 words): how much of the plan they use and the single biggest opportunity.
         - category: Utilization, Cost or Habits. impact: high, medium or low.
 
         Usage summary (JSON):
@@ -345,10 +373,25 @@ public sealed class ClaudeInsightsClient
                 from50kTo150k = recent.Count(r => UsageProfile.ContextTokens(r) is >= 50_000 and < InsightsEngine.LargeContextTokens),
                 over150k = recent.Count(r => UsageProfile.ContextTokens(r) >= InsightsEngine.LargeContextTokens),
             },
+            companion = Companion(CoachEngine.Build(p, cost)),
             ruleFindings = ruleFindings.Select(i => i.Title).ToList(),
         };
         return JsonSerializer.Serialize(summary);
     }
+
+    private static object Companion(CoachReport c) => new
+    {
+        weekdayAvgMonFirst = c.Weekdays?.Days.Select(d => new { day = d.Label, estPercentOfWeek = d.AvgPercent is { } x ? Math.Round(x, 1) : (double?)null, shareOfUsage = Math.Round(d.Share, 3) }).ToList(),
+        idleHours = c.Quiet is { } q ? new { fromHour = q.StartHour, hours = q.Hours, fiveHourWindowsPerActiveDay = Math.Round(q.WindowsPerActiveDay, 1) } : null,
+        freshContext = c.Context is { } x ? new
+        {
+            freshAtTokens = x.FreshAtTokens,
+            medianTurnsToReach = x.MedianTurnsToFresh,
+            turnPastVsUnder50kCostRatio = x.CostMultiplier is { } m ? Math.Round(m, 1) : (double?)null,
+            sessionsPast = x.SessionsPastFresh,
+            shareOfUsagePast = Math.Round(x.ShareOfUsagePastFresh, 3),
+        } : null,
+    };
 
     public static AiInsightsResult? LoadCached(string? path = null)
     {

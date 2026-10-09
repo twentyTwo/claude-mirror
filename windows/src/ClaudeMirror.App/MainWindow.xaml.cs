@@ -121,6 +121,7 @@ public sealed partial class MainWindow : Window
             "models" => typeof(ModelsPage),
             "sessions" => typeof(SessionsPage),
             "insights" => typeof(InsightsPage),
+            "tips" => typeof(TipsPage),
             _ => typeof(DashboardPage),
         };
         if (ContentFrame.CurrentSourcePageType != page)

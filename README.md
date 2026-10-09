@@ -92,7 +92,12 @@ ZIP avoids that entirely; revisit MSIX if a real code-signing certificate shows 
     weekly pace vs. the reset, per-project usage, plan value vs. API list prices (pick
     your plan on the page), Opus-vs-Sonnet savings, prompt-cache rebuilds after long
     breaks, 150K+ context turns, and sessions that dominate spend.
-  - *Personalized tips from Claude* (on demand): **Analyze with Claude** runs your
+- **Personalized tips** — Claude's own read of your usage, kept short: a one-line
+  verdict, then one card per tip with a title of at most 8 words, one sentence of why,
+  a small bar chart when the tip has data behind it (weeks, weekdays, hours, projects,
+  models — values copied from your summary), up to two steps and the payoff. The
+  supporting numbers sit behind **Data**.
+  - **Analyze with Claude** runs your
     installed Claude Code CLI (`claude -p`, Sonnet by default) on an aggregated summary
     of the last 30 days — counts, model/project names, timings, limit percentages,
     never conversation content. The call has no tools, skips your settings/hooks/MCP

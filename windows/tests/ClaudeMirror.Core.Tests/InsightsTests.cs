@@ -229,6 +229,27 @@ public class ClaudeInsightsClientTests
     }
 
     [Fact]
+    public void ParsesTipChartsAndDropsMalformedOnes()
+    {
+        const string stdout = """
+            {"type":"result","is_error":false,"structured_output":{"summary":"S","tips":[
+               {"title":"Fill the week","why":"W","evidence":[],"actions":[],"expected":"E","category":"Utilization","impact":"high",
+                "chart":{"title":"Weekly use","unit":"%","labels":["Sep 11","Sep 18","Now"],"values":[99.3,47.9,44],"target":80}},
+               {"title":"Mismatched","why":"W","evidence":[],"actions":[],"expected":"E","category":"Habits","impact":"low",
+                "chart":{"title":"Bad","unit":"%","labels":["a","b"],"values":[1]}}]}}
+            """;
+
+        var r = ClaudeInsightsClient.ParseCliOutput(stdout, "sonnet", Now);
+
+        var chart = r.Tips[0].Chart!;
+        Assert.Equal("Weekly use", chart.Title);
+        Assert.Equal(["Sep 11", "Sep 18", "Now"], chart.Labels);
+        Assert.Equal([99.3, 47.9, 44], chart.Values);
+        Assert.Equal(80, chart.Target);
+        Assert.Null(r.Tips[1].Chart);
+    }
+
+    [Fact]
     public void FallsBackToJsonInsideResult()
     {
         var inner = JsonSerializer.Serialize(new { summary = "S", tips = new[] { new { title = "T", detail = "D", category = "Cost", impact = "low" } } });

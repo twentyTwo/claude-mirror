@@ -16,7 +16,12 @@ public sealed record Insight(string Category, string Title, string Detail, Insig
     public IReadOnlyList<string> Evidence { get; init; } = Array.Empty<string>();
     public IReadOnlyList<string> Actions { get; init; } = Array.Empty<string>();
     public string? Expected { get; init; }
+    /// <summary>Optional small bar chart that makes the point at a glance (Claude's tips only).</summary>
+    public TipChart? Chart { get; init; }
 }
+
+/// <summary>A few labeled bars, e.g. weeks, weekdays or projects; Target draws a reference line.</summary>
+public sealed record TipChart(string Title, string Unit, IReadOnlyList<string> Labels, IReadOnlyList<double> Values, double? Target = null);
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum SubscriptionPlan { Unknown = 0, Pro = 1, Max5x = 2, Max20x = 3 }
