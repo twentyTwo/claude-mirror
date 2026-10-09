@@ -1,17 +1,17 @@
+using ClaudeMirror.App.Services;
 using ClaudeMirror.Core;
 using LiveChartsCore;
 using LiveChartsCore.Kernel;
 using LiveChartsCore.Kernel.Sketches;
 using LiveChartsCore.SkiaSharpView;
 using LiveChartsCore.SkiaSharpView.Painting;
-using Microsoft.UI.Xaml.Media;
 using SkiaSharp;
 
 namespace ClaudeMirror.App.ViewModels;
 
 /// <summary>One of Claude's personalized tips as a compact card: one-liner, optional mini chart, up to two steps.</summary>
 public sealed record TipRow(
-    string Title, string Why, string Category, string ImpactLabel, Brush ImpactBrush,
+    string Title, string Why, string Category, string ImpactLabel, StatusColors Impact,
     IReadOnlyList<string> Steps, string Expected, IReadOnlyList<string> Evidence)
 {
     public string ChartTitle { get; init; } = "";
@@ -47,7 +47,7 @@ public partial class MainViewModel
             FirstSentence(i.Detail),
             i.Category,
             i.Impact switch { InsightImpact.High => "High", InsightImpact.Medium => "Medium", InsightImpact.Low => "Low", _ => "Info" },
-            i.Impact switch { InsightImpact.High => HighBrush, InsightImpact.Medium => WarningBrush, InsightImpact.Low => LowBrush, _ => UnknownBrush },
+            AppTheme.Status.For(i.Impact),
             i.Actions.Take(MaxSteps).ToList(),
             FirstSentence(i.Expected ?? ""),
             i.Evidence.Take(MaxEvidence).Select(e => "•  " + e).ToList());

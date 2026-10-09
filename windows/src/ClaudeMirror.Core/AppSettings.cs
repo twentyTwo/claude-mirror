@@ -3,6 +3,10 @@ using System.Text.Json.Serialization;
 
 namespace ClaudeMirror.Core;
 
+/// <summary>Light/dark choice for the app window; System follows the Windows app mode.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum AppThemePreference { System = 0, Light = 1, Dark = 2 }
+
 /// <summary>User settings persisted as JSON. Token budgets of 0 disable the corresponding limit indicator.</summary>
 public sealed class AppSettings
 {
@@ -16,6 +20,7 @@ public sealed class AppSettings
     public string InsightsModel { get; set; } = "sonnet";
     /// <summary>Explicit path to the claude executable when it is not on PATH.</summary>
     public string? ClaudeCliPath { get; set; }
+    public AppThemePreference Theme { get; set; }
 
     public static string DefaultDirectory =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ClaudeMirror");

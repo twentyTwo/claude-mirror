@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using ClaudeMirror.App.Services;
 using ClaudeMirror.Core;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -23,11 +24,6 @@ public sealed record SessionRow(
 
 public partial class MainViewModel : ObservableObject
 {
-    private static readonly SolidColorBrush OkBrush = NewBrush(0xFF, 0x1B, 0x7F, 0x4D);
-    private static readonly SolidColorBrush WarningBrush = NewBrush(0xFF, 0xB4, 0x82, 0x00);
-    private static readonly SolidColorBrush HighBrush = NewBrush(0xFF, 0xC4, 0x2B, 0x1C);
-    private static readonly SolidColorBrush UnknownBrush = NewBrush(0xFF, 0x64, 0x64, 0x64);
-
     private readonly AnalysisEngine _engine;
     private readonly DispatcherQueueTimer _timer;
     private RateLimitInfo? _liveLimits;
@@ -47,7 +43,7 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] public partial string TotalCostText { get; private set; } = "–";
     [ObservableProperty] public partial string TotalCostNote { get; private set; } = "";
     [ObservableProperty] public partial string PressureText { get; private set; } = "";
-    [ObservableProperty] public partial Brush PressureBrush { get; private set; } = UnknownBrush;
+    [ObservableProperty] public partial StatusColors PressureColors { get; private set; } = AppTheme.Status.Unknown;
     [ObservableProperty] public partial string WindowTitle { get; private set; } = "Claude Mirror";
     [ObservableProperty] public partial string TierText { get; private set; } = "";
     [ObservableProperty] public partial string DataSourceText { get; private set; } = "";
@@ -69,6 +65,18 @@ public partial class MainViewModel : ObservableObject
 
     public UsagePressure? LastPressure { get; private set; }
 
+    /// <summary>Light, dark or follow Windows; the window applies it, this only persists it.</summary>
+    public AppThemePreference ThemePreference
+    {
+        get => _engine.Settings.Theme;
+        set
+        {
+            if (value == _engine.Settings.Theme) return;
+            _engine.Settings.Theme = value;
+            _engine.Settings.Save();
+        }
+    }
+
     public MainViewModel(DispatcherQueue dispatcher)
     {
         _engine = new AnalysisEngine();
@@ -82,6 +90,21 @@ public partial class MainViewModel : ObservableObject
             if (!IsLoading) await RefreshAsync();
         };
         _timer.Start();
+
+        AppTheme.Changed += OnThemeChanged;
+    }
+
+    /// <summary>Colors live in the code-built charts and badges, so a theme switch rebuilds them from the last data.</summary>
+    private void OnThemeChanged()
+    {
+        PressureColors = AppTheme.Status.For(LastPressure?.State ?? UsagePressureState.Unknown);
+        if (_lastSnapshot is { } s)
+        {
+            UpdateRuleInsights();
+            BuildChart(s);
+            BuildBreakdownCharts(s);
+        }
+        ApplyAiResult();
     }
 
     [RelayCommand]
@@ -170,13 +193,7 @@ public partial class MainViewModel : ObservableObject
 
         TierText = $"Plan tier: {s.UserRateLimitTier ?? s.OrganizationRateLimitTier ?? "unknown"}";
 
-        PressureBrush = p.State switch
-        {
-            UsagePressureState.High => HighBrush,
-            UsagePressureState.Warning => WarningBrush,
-            UsagePressureState.Ok => OkBrush,
-            _ => UnknownBrush,
-        };
+        PressureColors = AppTheme.Status.For(p.State);
         var parts = new List<string>(2);
         if (p.FiveHourFraction is { } five) parts.Add($"5h {five:P0}");
         if (p.WeeklyFraction is { } week) parts.Add($"7d {week:P0}");
@@ -351,7 +368,4 @@ public partial class MainViewModel : ObservableObject
             },
         ];
     }
-
-    private static SolidColorBrush NewBrush(byte a, byte r, byte g, byte b) =>
-        new(Microsoft.UI.ColorHelper.FromArgb(a, r, g, b));
 }

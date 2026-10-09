@@ -19,15 +19,25 @@ public sealed partial class TaskbarStripWindow : Window
 {
     private static readonly TimeSpan KeepAliveInterval = TimeSpan.FromSeconds(5);
 
-    // Brighter text-grade variants of the icon palette (UsageIconFactory.StateColor):
-    // the icon's dark saturated colors fall under 4.5:1 contrast as small text on the
-    // near-black chip; these sit at 6-10:1.
-    private static readonly SolidColorBrush OkBrush = new(Windows.UI.Color.FromArgb(0xFF, 0x4C, 0xC3, 0x8A));
-    private static readonly SolidColorBrush WarningBrush = new(Windows.UI.Color.FromArgb(0xFF, 0xF5, 0xA6, 0x23));
-    private static readonly SolidColorBrush HighBrush = new(Windows.UI.Color.FromArgb(0xFF, 0xFF, 0x6B, 0x5E));
-    private static readonly SolidColorBrush DimBrush = new(Windows.UI.Color.FromArgb(0xB3, 0xFF, 0xFF, 0xFF));
+    /// <summary>Chip colors for one taskbar mode; the state colors are text-grade (4.5:1 or better on the chip).</summary>
+    private sealed record StripPalette(
+        SolidColorBrush Background, SolidColorBrush Label, SolidColorBrush Separator,
+        SolidColorBrush Ok, SolidColorBrush Warning, SolidColorBrush High, SolidColorBrush Dim);
+
+    // Dark: brighter variants of the icon palette (UsageIconFactory.StateColor), whose dark
+    // saturated colors fall under 4.5:1 as small text on the near-black chip; these sit at 6-10:1.
+    private static readonly StripPalette DarkPalette = new(
+        Brush(0xE6, 0x1C1C1C), Brush(0xCC, 0xFFFFFF), Brush(0x80, 0xFFFFFF),
+        Brush(0xFF, 0x4CC38A), Brush(0xFF, 0xF5A623), Brush(0xFF, 0xFF6B5E), Brush(0xB3, 0xFFFFFF));
+
+    // Light: a near-white chip on the light taskbar with the light theme's text-grade status colors.
+    private static readonly StripPalette LightPalette = new(
+        Brush(0xF2, 0xF9F9F9), Brush(0xCC, 0x000000), Brush(0x80, 0x000000),
+        Brush(0xFF, 0x0E6B3C), Brush(0xFF, 0x7A5200), Brush(0xFF, 0xA3221A), Brush(0x9E, 0x000000));
 
     private readonly IntPtr _hwnd;
+    private StripPalette _palette = DarkPalette;
+    private UsagePressure? _lastPressure;
     private readonly DispatcherTimer _keepAlive;
     private string? _lastKey;
     private Windows.Graphics.RectInt32 _lastBounds;
@@ -63,6 +73,7 @@ public sealed partial class TaskbarStripWindow : Window
         var noBorder = PInvoke.DWMWA_COLOR_NONE;
         PInvoke.DwmSetWindowAttribute(_hwnd, PInvoke.DWMWA_BORDER_COLOR, ref noBorder, sizeof(int));
 
+        ApplyTaskbarTheme();
         PlaceOnTaskbar();
         AppWindow.Show();
 
@@ -81,12 +92,14 @@ public sealed partial class TaskbarStripWindow : Window
             // The shell taskbar re-asserts its own z-order (explorer restart, fullscreen
             // apps, Win+D) and can move/resize; re-claim topmost and re-dock.
             PlaceOnTaskbar();
+            ApplyTaskbarTheme();
         };
         _keepAlive.Start();
     }
 
     public void Update(UsagePressure pressure)
     {
+        _lastPressure = pressure;
         int? fivePct = pressure.FiveHourFraction is { } f ? (int)Math.Round(f * 100) : null;
         int? sevenPct = pressure.WeeklyFraction is { } w ? (int)Math.Round(w * 100) : null;
 
@@ -98,24 +111,37 @@ public sealed partial class TaskbarStripWindow : Window
         FiveValue.Foreground = BrushFor(fivePct is null ? null : UsageIconFactory.StateForFraction(pressure.FiveHourFraction!.Value));
         SevenValue.Text = sevenPct is { } sp ? $"{sp}%" : "--";
         SevenValue.Foreground = BrushFor(sevenPct is null ? null : UsageIconFactory.StateForFraction(pressure.WeeklyFraction!.Value));
-        Underline.Background = UnderlineBrushFor(pressure.State);
+        Underline.Background = BrushFor(pressure.State);
     }
 
-    private static SolidColorBrush UnderlineBrushFor(UsagePressureState state) => state switch
+    private SolidColorBrush BrushFor(UsagePressureState? state) => state switch
     {
-        UsagePressureState.High => HighBrush,
-        UsagePressureState.Warning => WarningBrush,
-        UsagePressureState.Ok => OkBrush,
-        _ => DimBrush,
+        UsagePressureState.High => _palette.High,
+        UsagePressureState.Warning => _palette.Warning,
+        UsagePressureState.Ok => _palette.Ok,
+        _ => _palette.Dim,
     };
 
-    private static SolidColorBrush BrushFor(UsagePressureState? state) => state switch
+    /// <summary>Matches the chip to the taskbar's light/dark mode; checked on the keep-alive tick so a switch lands within seconds.</summary>
+    private void ApplyTaskbarTheme()
     {
-        UsagePressureState.High => HighBrush,
-        UsagePressureState.Warning => WarningBrush,
-        UsagePressureState.Ok => OkBrush,
-        _ => DimBrush,
-    };
+        var palette = TaskbarInfo.IsLight() ? LightPalette : DarkPalette;
+        if (ReferenceEquals(palette, _palette) && Root.Background is not null) return;
+        _palette = palette;
+        Root.Background = palette.Background;
+        FiveLabel.Foreground = SevenLabel.Foreground = palette.Label;
+        Separator.Foreground = palette.Separator;
+        _lastKey = null;
+        if (_lastPressure is { } p) Update(p);
+        else
+        {
+            FiveValue.Foreground = SevenValue.Foreground = palette.Dim;
+            Underline.Background = palette.Dim;
+        }
+    }
+
+    private static SolidColorBrush Brush(byte alpha, uint rgb) =>
+        new(Windows.UI.Color.FromArgb(alpha, (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb));
 
     /// <summary>Centers the chip inside the taskbar, docking its right edge to the tray.</summary>
     private void PlaceOnTaskbar()

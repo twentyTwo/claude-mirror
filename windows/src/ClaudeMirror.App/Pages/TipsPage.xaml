@@ -20,8 +20,8 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <Border Background="{x:Bind ImpactBrush}" CornerRadius="10" Padding="8,1" VerticalAlignment="Center">
-                            <TextBlock Text="{x:Bind ImpactLabel}" Foreground="White" FontSize="11" FontWeight="SemiBold" />
+                        <Border Background="{x:Bind Impact.Tint}" CornerRadius="10" Padding="8,1" VerticalAlignment="Center">
+                            <TextBlock Text="{x:Bind ImpactLabel}" Foreground="{x:Bind Impact.Text}" FontSize="11" FontWeight="SemiBold" />
                         </Border>
                         <TextBlock Grid.Column="1" Text="{x:Bind Category}" Style="{StaticResource HeaderRowText}" VerticalAlignment="Center" />
                         <Button Grid.Column="2" Content="Data" Padding="8,1" FontSize="12" Visibility="{x:Bind HasEvidence}"

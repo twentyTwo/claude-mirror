@@ -1,3 +1,4 @@
+using ClaudeMirror.App.Services;
 using ClaudeMirror.Core;
 using CommunityToolkit.Mvvm.ComponentModel;
 using LiveChartsCore;
@@ -6,7 +7,6 @@ using LiveChartsCore.Kernel;
 using LiveChartsCore.Kernel.Sketches;
 using LiveChartsCore.SkiaSharpView;
 using LiveChartsCore.SkiaSharpView.Painting;
-using Microsoft.UI.Xaml.Media;
 
 namespace ClaudeMirror.App.ViewModels;
 
@@ -17,7 +17,7 @@ public partial class MainViewModel
     [ObservableProperty] public partial string HeadroomHeadline { get; private set; } = "Your week";
     [ObservableProperty] public partial string HeadroomGuidance { get; private set; } = "Needs live limit data from Claude Code.";
     [ObservableProperty] public partial string HeadroomStatusText { get; private set; } = "";
-    [ObservableProperty] public partial Brush HeadroomBrush { get; private set; } = UnknownBrush;
+    [ObservableProperty] public partial StatusColors HeadroomColors { get; private set; } = AppTheme.Status.Unknown;
     [ObservableProperty] public partial double HeadroomUsed { get; private set; }
     [ObservableProperty] public partial double HeadroomElapsed { get; private set; }
     [ObservableProperty] public partial string HeadroomUsedText { get; private set; } = "–";
@@ -71,19 +71,20 @@ public partial class MainViewModel
             HeadroomHeadline = "Your week";
             HeadroomGuidance = "Needs live limit data from Claude Code — run Claude Code once to fill its usage cache.";
             HeadroomStatusText = "";
-            HeadroomBrush = UnknownBrush;
+            HeadroomColors = AppTheme.Status.Unknown;
             HeadroomUsed = HeadroomElapsed = 0;
             HeadroomUsedText = HeadroomElapsedText = "–";
             return;
         }
         HeadroomHeadline = h.Headline;
         HeadroomGuidance = h.Guidance;
-        (HeadroomStatusText, HeadroomBrush) = h.Status switch
+        var status = AppTheme.Status;
+        (HeadroomStatusText, HeadroomColors) = h.Status switch
         {
-            HeadroomStatus.Room => ("Room to use", LowBrush),
-            HeadroomStatus.Overpacing => ("Running hot", WarningBrush),
-            HeadroomStatus.Exhausted => ("Limit reached", HighBrush),
-            _ => ("On track", OkBrush),
+            HeadroomStatus.Room => ("Room to use", status.Info),
+            HeadroomStatus.Overpacing => ("Running hot", status.Warning),
+            HeadroomStatus.Exhausted => ("Limit reached", status.High),
+            _ => ("On track", status.Ok),
         };
         HeadroomUsed = Math.Min(100, h.UsedPercent);
         HeadroomElapsed = h.ElapsedFraction * 100;

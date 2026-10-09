@@ -33,7 +33,7 @@ public sealed record ChartPalette(SKColor Blue, SKColor Orange, SKColor Aqua, SK
 /// <summary>Dashboard KPI tiles and limit/rhythm/context charts, plus the Projects page project×model chart, built from the usage profile.</summary>
 public partial class MainViewModel
 {
-    public static readonly ChartPalette Colors = ChartPalette.ForTheme(Application.Current.RequestedTheme == ApplicationTheme.Dark);
+    public static ChartPalette Colors => Services.AppTheme.Chart;
 
     // KPI tiles
     [ObservableProperty] public partial string KpiWeeklyText { get; private set; } = "–";

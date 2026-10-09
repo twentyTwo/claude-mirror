@@ -18,6 +18,16 @@ internal static class TaskbarInfo
         return result != IntPtr.Zero && rect.Right > rect.Left && rect.Bottom > rect.Top;
     }
 
+    /// <summary>
+    /// The taskbar follows the Windows mode ("SystemUsesLightTheme"), which can differ from
+    /// the app mode the main window follows. Missing value means dark, the Windows default.
+    /// </summary>
+    internal static bool IsLight()
+    {
+        using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+        return key?.GetValue("SystemUsesLightTheme") is int value && value != 0;
+    }
+
     /// <summary>The tray (clock/notification) area; its left edge is where the strip docks.</summary>
     internal static bool TryGetTrayRect(out RECT rect)
     {

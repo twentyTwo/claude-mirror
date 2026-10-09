@@ -4,6 +4,7 @@ using ClaudeMirror.App.ViewModels;
 using ClaudeMirror.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml.Media;
 using WinRT.Interop;
 
@@ -27,6 +28,20 @@ public sealed partial class MainWindow : Window
 
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
+
+        // The root's ActualTheme is the single source of truth: it resolves the user's
+        // choice against Windows and changes live when Windows flips app mode.
+        var preference = _vm.ThemePreference;
+        Root.RequestedTheme = AppTheme.ToElementTheme(preference);
+        (preference switch
+        {
+            AppThemePreference.Light => ThemeLightItem,
+            AppThemePreference.Dark => ThemeDarkItem,
+            _ => ThemeSystemItem,
+        }).IsChecked = true;
+        Root.ActualThemeChanged += (_, _) => SyncTheme();
+        Root.Loaded += (_, _) => SyncTheme();
+        SyncTheme();
         AppWindow.SetIcon("Assets/AppIcon.ico");
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1100, 720));
 
@@ -98,7 +113,8 @@ public sealed partial class MainWindow : Window
         else if (e.PropertyName == nameof(MainViewModel.PressureText))
         {
             PressureText.Text = _vm.PressureText;
-            PressurePill.Background = _vm.PressureBrush;
+            PressurePill.Background = _vm.PressureColors.Tint;
+            PressureText.Foreground = _vm.PressureColors.Text;
             if (_vm.LastPressure is { } p)
             {
                 _taskbar.Update(p);
@@ -128,4 +144,46 @@ public sealed partial class MainWindow : Window
 
     private async void OnRefreshClick(object sender, RoutedEventArgs e) =>
         await _vm.RefreshCommand.ExecuteAsync(null);
+
+    private void OnThemeClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: string tag } || !Enum.TryParse<AppThemePreference>(tag, out var preference)) return;
+        _vm.ThemePreference = preference;
+        Root.RequestedTheme = AppTheme.ToElementTheme(preference);
+    }
+
+    /// <summary>Carries the resolved theme to what XAML can't restyle by itself: caption buttons, code-built colors, live charts.</summary>
+    private void SyncTheme()
+    {
+        var dark = Root.ActualTheme == ElementTheme.Dark;
+        AppWindow.TitleBar.PreferredTheme = dark ? TitleBarTheme.Dark : TitleBarTheme.Light;
+        if (AppTheme.IsDark == dark) return;
+        AppTheme.Apply(dark);
+        PressurePill.Background = _vm.PressureColors.Tint;
+        PressureText.Foreground = _vm.PressureColors.Text;
+        RepaintCharts(ContentFrame);
+    }
+
+    /// <summary>Legend and tooltip paints are fixed when a chart is created, so charts already on screen get the new ones here.</summary>
+    private static void RepaintCharts(DependencyObject parent)
+    {
+        var colors = AppTheme.Chart;
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is LiveChartsCore.SkiaSharpView.WinUI.CartesianChart cartesian)
+            {
+                cartesian.LegendTextPaint = new LiveChartsCore.SkiaSharpView.Painting.SolidColorPaint(colors.Text);
+                cartesian.TooltipTextPaint = new LiveChartsCore.SkiaSharpView.Painting.SolidColorPaint(colors.Text);
+                cartesian.TooltipBackgroundPaint = new LiveChartsCore.SkiaSharpView.Painting.SolidColorPaint(colors.Surface);
+            }
+            else if (child is LiveChartsCore.SkiaSharpView.WinUI.PieChart pie)
+            {
+                pie.LegendTextPaint = new LiveChartsCore.SkiaSharpView.Painting.SolidColorPaint(colors.Text);
+                pie.TooltipTextPaint = new LiveChartsCore.SkiaSharpView.Painting.SolidColorPaint(colors.Text);
+                pie.TooltipBackgroundPaint = new LiveChartsCore.SkiaSharpView.Painting.SolidColorPaint(colors.Surface);
+            }
+            RepaintCharts(child);
+        }
+    }
 }

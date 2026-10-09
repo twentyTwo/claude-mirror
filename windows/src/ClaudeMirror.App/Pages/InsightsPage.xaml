@@ -10,115 +10,150 @@
     mc:Ignorable="d">
 
     <Page.Resources>
-        <!-- At a glance: one hue per metric. Tints are translucent so the tiles read in light and dark themes. -->
-        <Style x:Key="GlanceTile" TargetType="Border">
-            <Setter Property="CornerRadius" Value="8" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Padding" Value="14,12" />
-        </Style>
-        <Style x:Key="GlanceBadge" TargetType="Border">
-            <Setter Property="Width" Value="30" />
-            <Setter Property="Height" Value="30" />
-            <Setter Property="CornerRadius" Value="15" />
-            <Setter Property="VerticalAlignment" Value="Top" />
-        </Style>
-        <Style x:Key="GlanceGlyph" TargetType="FontIcon">
-            <Setter Property="FontSize" Value="14" />
-            <Setter Property="Foreground" Value="White" />
-        </Style>
-        <Style x:Key="GlanceLabel" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Opacity" Value="0.75" />
-        </Style>
-        <Style x:Key="GlanceValue" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
-            <Setter Property="FontSize" Value="20" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-        </Style>
-        <Style x:Key="GlanceNote" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
-            <Setter Property="Opacity" Value="0.7" />
-            <Setter Property="TextWrapping" Value="NoWrap" />
-            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-        </Style>
-        <SolidColorBrush x:Key="BlueSolid" Color="#2F80ED" />
-        <SolidColorBrush x:Key="BlueTint" Color="#262F80ED" />
-        <SolidColorBrush x:Key="BlueEdge" Color="#592F80ED" />
-        <SolidColorBrush x:Key="VioletSolid" Color="#8E5CF7" />
-        <SolidColorBrush x:Key="VioletTint" Color="#268E5CF7" />
-        <SolidColorBrush x:Key="VioletEdge" Color="#598E5CF7" />
-        <SolidColorBrush x:Key="TealSolid" Color="#14A39A" />
-        <SolidColorBrush x:Key="TealTint" Color="#2614A39A" />
-        <SolidColorBrush x:Key="TealEdge" Color="#5914A39A" />
-        <SolidColorBrush x:Key="GreenSolid" Color="#2EA44F" />
-        <SolidColorBrush x:Key="GreenTint" Color="#262EA44F" />
-        <SolidColorBrush x:Key="GreenEdge" Color="#592EA44F" />
-        <SolidColorBrush x:Key="OrangeSolid" Color="#F2994A" />
-        <SolidColorBrush x:Key="OrangeTint" Color="#26F2994A" />
-        <SolidColorBrush x:Key="OrangeEdge" Color="#59F2994A" />
-        <SolidColorBrush x:Key="PinkSolid" Color="#E0559B" />
-        <SolidColorBrush x:Key="PinkTint" Color="#26E0559B" />
-        <SolidColorBrush x:Key="PinkEdge" Color="#59E0559B" />
-        <SolidColorBrush x:Key="RedSolid" Color="#E5484D" />
-        <SolidColorBrush x:Key="RedTint" Color="#26E5484D" />
-        <SolidColorBrush x:Key="RedEdge" Color="#59E5484D" />
-        <SolidColorBrush x:Key="AmberSolid" Color="#D9A400" />
-        <SolidColorBrush x:Key="AmberTint" Color="#26D9A400" />
-        <SolidColorBrush x:Key="AmberEdge" Color="#59D9A400" />
+        <ResourceDictionary>
+            <!-- Light hues are darker so the white glyphs keep 4:1; dark hues are lighter and carry a dark glyph. -->
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="GlanceGlyphBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="BlueSolid" Color="#1F6FD6" />
+                    <SolidColorBrush x:Key="BlueTint" Color="#1F1F6FD6" />
+                    <SolidColorBrush x:Key="BlueEdge" Color="#4D1F6FD6" />
+                    <SolidColorBrush x:Key="VioletSolid" Color="#7646E0" />
+                    <SolidColorBrush x:Key="VioletTint" Color="#1F7646E0" />
+                    <SolidColorBrush x:Key="VioletEdge" Color="#4D7646E0" />
+                    <SolidColorBrush x:Key="TealSolid" Color="#0E8A82" />
+                    <SolidColorBrush x:Key="TealTint" Color="#1F0E8A82" />
+                    <SolidColorBrush x:Key="TealEdge" Color="#4D0E8A82" />
+                    <SolidColorBrush x:Key="GreenSolid" Color="#1F8A3F" />
+                    <SolidColorBrush x:Key="GreenTint" Color="#1F1F8A3F" />
+                    <SolidColorBrush x:Key="GreenEdge" Color="#4D1F8A3F" />
+                    <SolidColorBrush x:Key="OrangeSolid" Color="#C2620F" />
+                    <SolidColorBrush x:Key="OrangeTint" Color="#1FC2620F" />
+                    <SolidColorBrush x:Key="OrangeEdge" Color="#4DC2620F" />
+                    <SolidColorBrush x:Key="PinkSolid" Color="#C23A80" />
+                    <SolidColorBrush x:Key="PinkTint" Color="#1FC23A80" />
+                    <SolidColorBrush x:Key="PinkEdge" Color="#4DC23A80" />
+                    <SolidColorBrush x:Key="RedSolid" Color="#C93035" />
+                    <SolidColorBrush x:Key="RedTint" Color="#1FC93035" />
+                    <SolidColorBrush x:Key="RedEdge" Color="#4DC93035" />
+                    <SolidColorBrush x:Key="AmberSolid" Color="#9C7300" />
+                    <SolidColorBrush x:Key="AmberTint" Color="#1F9C7300" />
+                    <SolidColorBrush x:Key="AmberEdge" Color="#4D9C7300" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="GlanceGlyphBrush" Color="#E6141414" />
+                    <SolidColorBrush x:Key="BlueSolid" Color="#4C8DF0" />
+                    <SolidColorBrush x:Key="BlueTint" Color="#264C8DF0" />
+                    <SolidColorBrush x:Key="BlueEdge" Color="#594C8DF0" />
+                    <SolidColorBrush x:Key="VioletSolid" Color="#9B72F8" />
+                    <SolidColorBrush x:Key="VioletTint" Color="#269B72F8" />
+                    <SolidColorBrush x:Key="VioletEdge" Color="#599B72F8" />
+                    <SolidColorBrush x:Key="TealSolid" Color="#1FB5AA" />
+                    <SolidColorBrush x:Key="TealTint" Color="#261FB5AA" />
+                    <SolidColorBrush x:Key="TealEdge" Color="#591FB5AA" />
+                    <SolidColorBrush x:Key="GreenSolid" Color="#3BB560" />
+                    <SolidColorBrush x:Key="GreenTint" Color="#263BB560" />
+                    <SolidColorBrush x:Key="GreenEdge" Color="#593BB560" />
+                    <SolidColorBrush x:Key="OrangeSolid" Color="#F2994A" />
+                    <SolidColorBrush x:Key="OrangeTint" Color="#26F2994A" />
+                    <SolidColorBrush x:Key="OrangeEdge" Color="#59F2994A" />
+                    <SolidColorBrush x:Key="PinkSolid" Color="#E6629F" />
+                    <SolidColorBrush x:Key="PinkTint" Color="#26E6629F" />
+                    <SolidColorBrush x:Key="PinkEdge" Color="#59E6629F" />
+                    <SolidColorBrush x:Key="RedSolid" Color="#F0595E" />
+                    <SolidColorBrush x:Key="RedTint" Color="#26F0595E" />
+                    <SolidColorBrush x:Key="RedEdge" Color="#59F0595E" />
+                    <SolidColorBrush x:Key="AmberSolid" Color="#E0AE10" />
+                    <SolidColorBrush x:Key="AmberTint" Color="#26E0AE10" />
+                    <SolidColorBrush x:Key="AmberEdge" Color="#59E0AE10" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+            <!-- At a glance: one hue per metric. Tints are translucent so the tiles read in light and dark themes. -->
+            <Style x:Key="GlanceTile" TargetType="Border">
+                <Setter Property="CornerRadius" Value="8" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="Padding" Value="14,12" />
+            </Style>
+            <Style x:Key="GlanceBadge" TargetType="Border">
+                <Setter Property="Width" Value="30" />
+                <Setter Property="Height" Value="30" />
+                <Setter Property="CornerRadius" Value="15" />
+                <Setter Property="VerticalAlignment" Value="Top" />
+            </Style>
+            <Style x:Key="GlanceGlyph" TargetType="FontIcon">
+                <Setter Property="FontSize" Value="14" />
+                <Setter Property="Foreground" Value="{ThemeResource GlanceGlyphBrush}" />
+            </Style>
+            <Style x:Key="GlanceLabel" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Opacity" Value="0.75" />
+            </Style>
+            <Style x:Key="GlanceValue" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
+                <Setter Property="FontSize" Value="20" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+            </Style>
+            <Style x:Key="GlanceNote" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+                <Setter Property="Opacity" Value="0.7" />
+                <Setter Property="TextWrapping" Value="NoWrap" />
+                <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+            </Style>
 
-        <!-- Concise recommendation: impact + title, the next step and the payoff on one line each; everything else folds away. -->
-        <DataTemplate x:Key="ActionCard" x:DataType="vm:InsightRow">
-            <Border Style="{StaticResource CardPanel}" Margin="0,0,0,6" Padding="14,10">
-                <StackPanel Spacing="4">
-                    <Grid ColumnSpacing="8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <Border Background="{x:Bind ImpactBrush}" CornerRadius="10" Padding="8,1" VerticalAlignment="Center">
-                            <TextBlock Text="{x:Bind ImpactLabel}" Foreground="White" FontSize="11" FontWeight="SemiBold" />
-                        </Border>
-                        <TextBlock Grid.Column="1" Text="{x:Bind Title}" Style="{StaticResource BodyStrongTextBlockStyle}"
-                                   TextWrapping="Wrap" VerticalAlignment="Center" />
-                        <Button Grid.Column="2" Content="Details" Padding="8,2" FontSize="12" VerticalAlignment="Center"
-                                ToolTipService.ToolTip="All steps and the numbers behind this">
-                            <Button.Flyout>
-                                <Flyout Placement="BottomEdgeAlignedRight">
-                                    <ScrollViewer MaxWidth="560" MaxHeight="420">
-                                        <StackPanel Spacing="2">
-                            <ItemsControl ItemsSource="{x:Bind Actions}" Visibility="{x:Bind HasActions}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="x:String">
-                                        <TextBlock Text="{x:Bind}" Style="{StaticResource RowText}" TextWrapping="Wrap" IsTextSelectionEnabled="True" Margin="0,1" />
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                            <ItemsControl ItemsSource="{x:Bind Evidence}" Visibility="{x:Bind HasEvidence}" Margin="0,6,0,0">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="x:String">
-                                        <TextBlock Text="{x:Bind}" Style="{StaticResource RowText}" TextWrapping="Wrap" Opacity="0.85" IsTextSelectionEnabled="True" Margin="0,1" />
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                            <TextBlock Text="{x:Bind Detail}" Visibility="{x:Bind HasDetail}" Style="{StaticResource MetricDetail}" Margin="0,4,0,0" />
+            <!-- Concise recommendation: impact + title, the next step and the payoff on one line each; everything else folds away. -->
+            <DataTemplate x:Key="ActionCard" x:DataType="vm:InsightRow">
+                <Border Style="{StaticResource CardPanel}" Margin="0,0,0,6" Padding="14,10">
+                    <StackPanel Spacing="4">
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Border Background="{x:Bind Impact.Tint}" CornerRadius="10" Padding="8,1" VerticalAlignment="Center">
+                                <TextBlock Text="{x:Bind ImpactLabel}" Foreground="{x:Bind Impact.Text}" FontSize="11" FontWeight="SemiBold" />
+                            </Border>
+                            <TextBlock Grid.Column="1" Text="{x:Bind Title}" Style="{StaticResource BodyStrongTextBlockStyle}"
+                                       TextWrapping="Wrap" VerticalAlignment="Center" />
+                            <Button Grid.Column="2" Content="Details" Padding="8,2" FontSize="12" VerticalAlignment="Center"
+                                    ToolTipService.ToolTip="All steps and the numbers behind this">
+                                <Button.Flyout>
+                                    <Flyout Placement="BottomEdgeAlignedRight">
+                                        <ScrollViewer MaxWidth="560" MaxHeight="420">
+                                            <StackPanel Spacing="2">
+                                <ItemsControl ItemsSource="{x:Bind Actions}" Visibility="{x:Bind HasActions}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="x:String">
+                                            <TextBlock Text="{x:Bind}" Style="{StaticResource RowText}" TextWrapping="Wrap" IsTextSelectionEnabled="True" Margin="0,1" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <ItemsControl ItemsSource="{x:Bind Evidence}" Visibility="{x:Bind HasEvidence}" Margin="0,6,0,0">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="x:String">
+                                            <TextBlock Text="{x:Bind}" Style="{StaticResource RowText}" TextWrapping="Wrap" Opacity="0.85" IsTextSelectionEnabled="True" Margin="0,1" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Text="{x:Bind Detail}" Visibility="{x:Bind HasDetail}" Style="{StaticResource MetricDetail}" Margin="0,4,0,0" />
+                            </StackPanel>
+                                        </ScrollViewer>
+                                    </Flyout>
+                                </Button.Flyout>
+                            </Button>
+                        </Grid>
+                        <StackPanel Orientation="Horizontal" Spacing="6" Visibility="{x:Bind HasNextStep}">
+                            <FontIcon Glyph="&#xE76C;" FontSize="12" Opacity="0.7" VerticalAlignment="Top" Margin="0,3,0,0" />
+                            <TextBlock Text="{x:Bind NextStep}" Style="{StaticResource RowText}" TextWrapping="Wrap" MaxWidth="900" IsTextSelectionEnabled="True" />
                         </StackPanel>
-                                    </ScrollViewer>
-                                </Flyout>
-                            </Button.Flyout>
-                        </Button>
-                    </Grid>
-                    <StackPanel Orientation="Horizontal" Spacing="6" Visibility="{x:Bind HasNextStep}">
-                        <FontIcon Glyph="&#xE76C;" FontSize="12" Opacity="0.7" VerticalAlignment="Top" Margin="0,3,0,0" />
-                        <TextBlock Text="{x:Bind NextStep}" Style="{StaticResource RowText}" TextWrapping="Wrap" MaxWidth="900" IsTextSelectionEnabled="True" />
+                        <StackPanel Orientation="Horizontal" Spacing="6" Visibility="{x:Bind HasExpected}">
+                            <FontIcon Glyph="&#xE9D2;" FontSize="12" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" VerticalAlignment="Top" Margin="0,2,0,0" />
+                            <TextBlock Text="{x:Bind Expected}" FontSize="13" TextWrapping="Wrap" MaxWidth="900"
+                                       Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                        </StackPanel>
                     </StackPanel>
-                    <StackPanel Orientation="Horizontal" Spacing="6" Visibility="{x:Bind HasExpected}">
-                        <FontIcon Glyph="&#xE9D2;" FontSize="12" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" VerticalAlignment="Top" Margin="0,2,0,0" />
-                        <TextBlock Text="{x:Bind Expected}" FontSize="13" TextWrapping="Wrap" MaxWidth="900"
-                                   Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
-                    </StackPanel>
-                </StackPanel>
-            </Border>
-        </DataTemplate>
+                </Border>
+            </DataTemplate>
 
+        </ResourceDictionary>
     </Page.Resources>
 
     <ScrollViewer Padding="24,16">
@@ -162,14 +197,14 @@
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource GlanceTile}"
-                        Background="{StaticResource BlueTint}" BorderBrush="{StaticResource BlueEdge}"
+                        Background="{ThemeResource BlueTint}" BorderBrush="{ThemeResource BlueEdge}"
                         ToolTipService.ToolTip="{x:Bind Vm.FiveHourDetail, Mode=OneWay}">
                     <Grid ColumnSpacing="10">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <Border Style="{StaticResource GlanceBadge}" Background="{StaticResource BlueSolid}">
+                        <Border Style="{StaticResource GlanceBadge}" Background="{ThemeResource BlueSolid}">
                             <FontIcon Glyph="&#xE823;" Style="{StaticResource GlanceGlyph}" />
                         </Border>
                         <StackPanel Grid.Column="1" Spacing="1">
@@ -180,14 +215,14 @@
                     </Grid>
                 </Border>
                 <Border Grid.Row="0" Grid.Column="1" Style="{StaticResource GlanceTile}"
-                        Background="{StaticResource VioletTint}" BorderBrush="{StaticResource VioletEdge}"
+                        Background="{ThemeResource VioletTint}" BorderBrush="{ThemeResource VioletEdge}"
                         ToolTipService.ToolTip="{x:Bind Vm.SevenDayDetail, Mode=OneWay}">
                     <Grid ColumnSpacing="10">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <Border Style="{StaticResource GlanceBadge}" Background="{StaticResource VioletSolid}">
+                        <Border Style="{StaticResource GlanceBadge}" Background="{ThemeResource VioletSolid}">
                             <FontIcon Glyph="&#xE787;" Style="{StaticResource GlanceGlyph}" />
                         </Border>
                         <StackPanel Grid.Column="1" Spacing="1">
@@ -198,14 +233,14 @@
                     </Grid>
                 </Border>
                 <Border Grid.Row="0" Grid.Column="2" Style="{StaticResource GlanceTile}"
-                        Background="{StaticResource TealTint}" BorderBrush="{StaticResource TealEdge}"
+                        Background="{ThemeResource TealTint}" BorderBrush="{ThemeResource TealEdge}"
                         ToolTipService.ToolTip="{x:Bind Vm.TotalDetail, Mode=OneWay}">
                     <Grid ColumnSpacing="10">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <Border Style="{StaticResource GlanceBadge}" Background="{StaticResource TealSolid}">
+                        <Border Style="{StaticResource GlanceBadge}" Background="{ThemeResource TealSolid}">
                             <FontIcon Glyph="&#xE81C;" Style="{StaticResource GlanceGlyph}" />
                         </Border>
                         <StackPanel Grid.Column="1" Spacing="1">
@@ -216,14 +251,14 @@
                     </Grid>
                 </Border>
                 <Border Grid.Row="0" Grid.Column="3" Style="{StaticResource GlanceTile}"
-                        Background="{StaticResource GreenTint}" BorderBrush="{StaticResource GreenEdge}"
+                        Background="{ThemeResource GreenTint}" BorderBrush="{ThemeResource GreenEdge}"
                         ToolTipService.ToolTip="{x:Bind Vm.TotalCostNote, Mode=OneWay}">
                     <Grid ColumnSpacing="10">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <Border Style="{StaticResource GlanceBadge}" Background="{StaticResource GreenSolid}">
+                        <Border Style="{StaticResource GlanceBadge}" Background="{ThemeResource GreenSolid}">
                             <FontIcon Glyph="&#xE8C7;" Style="{StaticResource GlanceGlyph}" />
                         </Border>
                         <StackPanel Grid.Column="1" Spacing="1">
@@ -234,14 +269,14 @@
                     </Grid>
                 </Border>
                 <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource GlanceTile}"
-                        Background="{StaticResource OrangeTint}" BorderBrush="{StaticResource OrangeEdge}"
+                        Background="{ThemeResource OrangeTint}" BorderBrush="{ThemeResource OrangeEdge}"
                         ToolTipService.ToolTip="Estimated share of the weekly limit used, averaged over recent completed weeks">
                     <Grid ColumnSpacing="10">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <Border Style="{StaticResource GlanceBadge}" Background="{StaticResource OrangeSolid}">
+                        <Border Style="{StaticResource GlanceBadge}" Background="{ThemeResource OrangeSolid}">
                             <FontIcon Glyph="&#xEC4A;" Style="{StaticResource GlanceGlyph}" />
                         </Border>
                         <StackPanel Grid.Column="1" Spacing="1">
@@ -252,14 +287,14 @@
                     </Grid>
                 </Border>
                 <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource GlanceTile}"
-                        Background="{StaticResource PinkTint}" BorderBrush="{StaticResource PinkEdge}"
+                        Background="{ThemeResource PinkTint}" BorderBrush="{ThemeResource PinkEdge}"
                         ToolTipService.ToolTip="Share of usage on Opus models, last 30 days">
                     <Grid ColumnSpacing="10">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <Border Style="{StaticResource GlanceBadge}" Background="{StaticResource PinkSolid}">
+                        <Border Style="{StaticResource GlanceBadge}" Background="{ThemeResource PinkSolid}">
                             <FontIcon Glyph="&#xE945;" Style="{StaticResource GlanceGlyph}" />
                         </Border>
                         <StackPanel Grid.Column="1" Spacing="1">
@@ -270,14 +305,14 @@
                     </Grid>
                 </Border>
                 <Border Grid.Row="1" Grid.Column="2" Style="{StaticResource GlanceTile}"
-                        Background="{StaticResource RedTint}" BorderBrush="{StaticResource RedEdge}"
+                        Background="{ThemeResource RedTint}" BorderBrush="{ThemeResource RedEdge}"
                         ToolTipService.ToolTip="Share of usage from turns carrying more than 150K tokens of context, last 30 days">
                     <Grid ColumnSpacing="10">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <Border Style="{StaticResource GlanceBadge}" Background="{StaticResource RedSolid}">
+                        <Border Style="{StaticResource GlanceBadge}" Background="{ThemeResource RedSolid}">
                             <FontIcon Glyph="&#xE8F1;" Style="{StaticResource GlanceGlyph}" />
                         </Border>
                         <StackPanel Grid.Column="1" Spacing="1">
@@ -288,14 +323,14 @@
                     </Grid>
                 </Border>
                 <Border Grid.Row="1" Grid.Column="3" Style="{StaticResource GlanceTile}"
-                        Background="{StaticResource AmberTint}" BorderBrush="{StaticResource AmberEdge}"
+                        Background="{ThemeResource AmberTint}" BorderBrush="{ThemeResource AmberEdge}"
                         ToolTipService.ToolTip="{x:Bind Vm.SessionsCountCaption, Mode=OneWay}">
                     <Grid ColumnSpacing="10">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <Border Style="{StaticResource GlanceBadge}" Background="{StaticResource AmberSolid}">
+                        <Border Style="{StaticResource GlanceBadge}" Background="{ThemeResource AmberSolid}">
                             <FontIcon Glyph="&#xE8BD;" Style="{StaticResource GlanceGlyph}" />
                         </Border>
                         <StackPanel Grid.Column="1" Spacing="1">

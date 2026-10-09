@@ -1,7 +1,6 @@
+using ClaudeMirror.App.Services;
 using ClaudeMirror.App.ViewModels;
-using LiveChartsCore;
-using LiveChartsCore.SkiaSharpView;
-using LiveChartsCore.SkiaSharpView.Painting;
+using ClaudeMirror.Core;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 
@@ -21,15 +20,13 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        // Theme-aware chart legends and tooltips for every chart in the app.
-        var colors = MainViewModel.Colors;
-        LiveCharts.Configure(c => c
-            .AddDefaultTheme()
-            .WithLegendTextSize(12)
-            .WithTooltipTextSize(12)
-            .WithLegendTextPaint(new SolidColorPaint(colors.Text))
-            .WithTooltipTextPaint(new SolidColorPaint(colors.Text))
-            .WithTooltipBackgroundPaint(new SolidColorPaint(colors.Surface)));
+        // Settle the theme before anything builds charts or badges; the window keeps it in sync afterwards.
+        AppTheme.Apply(AppSettings.Load().Theme switch
+        {
+            AppThemePreference.Dark => true,
+            AppThemePreference.Light => false,
+            _ => RequestedTheme == ApplicationTheme.Dark,
+        });
 
         Vm = new MainViewModel(DispatcherQueue.GetForCurrentThread());
         MainWindow = new MainWindow();

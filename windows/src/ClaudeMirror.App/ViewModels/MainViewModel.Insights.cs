@@ -1,12 +1,12 @@
+using ClaudeMirror.App.Services;
 using ClaudeMirror.Core;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Microsoft.UI.Xaml.Media;
 
 namespace ClaudeMirror.App.ViewModels;
 
 public sealed record InsightRow(
-    string Category, string Title, string Detail, string ImpactLabel, Brush ImpactBrush,
+    string Category, string Title, string Detail, string ImpactLabel, StatusColors Impact,
     IReadOnlyList<string> Evidence, IReadOnlyList<string> Actions, string Expected, string NextStep)
 {
     public bool HasNextStep => NextStep.Length > 0;
@@ -21,8 +21,6 @@ public sealed record InsightRow(
 public partial class MainViewModel
 {
     public static readonly string[] InsightsModels = ["sonnet", "haiku", "opus"];
-
-    private static readonly SolidColorBrush LowBrush = NewBrush(0xFF, 0x2B, 0x6C, 0xB0);
 
     private UsageSnapshot? _lastSnapshot;
     private AiInsightsResult? _aiResult;
@@ -140,13 +138,7 @@ public partial class MainViewModel
             InsightImpact.Low => "Low",
             _ => "Info",
         },
-        i.Impact switch
-        {
-            InsightImpact.High => HighBrush,
-            InsightImpact.Medium => WarningBrush,
-            InsightImpact.Low => LowBrush,
-            _ => UnknownBrush,
-        },
+        AppTheme.Status.For(i.Impact),
         i.Evidence.Select(e => "•  " + e).ToList(),
         i.Actions.Take(3).Select((a, n) => $"{n + 1}.  {a}").ToList(),
         i.Expected ?? "",

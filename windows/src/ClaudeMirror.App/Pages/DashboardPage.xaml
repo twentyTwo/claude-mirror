@@ -26,8 +26,8 @@
                     <StackPanel Spacing="6">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <TextBlock Text="THIS WEEK" Style="{StaticResource HeaderRowText}" VerticalAlignment="Center" />
-                            <Border Background="{x:Bind Vm.HeadroomBrush, Mode=OneWay}" CornerRadius="10" Padding="8,1" VerticalAlignment="Center">
-                                <TextBlock Text="{x:Bind Vm.HeadroomStatusText, Mode=OneWay}" Foreground="White" FontSize="11" FontWeight="SemiBold" />
+                            <Border Background="{x:Bind Vm.HeadroomColors.Tint, Mode=OneWay}" CornerRadius="10" Padding="8,1" VerticalAlignment="Center">
+                                <TextBlock Text="{x:Bind Vm.HeadroomStatusText, Mode=OneWay}" Foreground="{x:Bind Vm.HeadroomColors.Text, Mode=OneWay}" FontSize="11" FontWeight="SemiBold" />
                             </Border>
                         </StackPanel>
                         <TextBlock Text="{x:Bind Vm.HeadroomHeadline, Mode=OneWay}" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" />
@@ -36,7 +36,7 @@
                     <!-- Used vs elapsed: when the top bar is shorter than the bottom one, there's room to spare. -->
                     <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
                         <TextBlock Text="{x:Bind Vm.HeadroomUsedText, Mode=OneWay}" Style="{StaticResource MetricDetail}" />
-                        <ProgressBar Value="{x:Bind Vm.HeadroomUsed, Mode=OneWay}" Maximum="100" MinHeight="8" Foreground="{x:Bind Vm.HeadroomBrush, Mode=OneWay}" />
+                        <ProgressBar Value="{x:Bind Vm.HeadroomUsed, Mode=OneWay}" Maximum="100" MinHeight="8" Foreground="{x:Bind Vm.HeadroomColors.Solid, Mode=OneWay}" />
                         <TextBlock Text="{x:Bind Vm.HeadroomElapsedText, Mode=OneWay}" Style="{StaticResource MetricDetail}" Margin="0,8,0,0" />
                         <ProgressBar Value="{x:Bind Vm.HeadroomElapsed, Mode=OneWay}" Maximum="100" MinHeight="8" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
                     </StackPanel>
