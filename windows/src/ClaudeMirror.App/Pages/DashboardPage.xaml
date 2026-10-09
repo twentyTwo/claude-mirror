@@ -8,24 +8,6 @@
     xmlns:lvc="using:LiveChartsCore.SkiaSharpView.WinUI"
     mc:Ignorable="d">
 
-    <Page.Resources>
-        <Style x:Key="GlanceCell" TargetType="StackPanel">
-            <Setter Property="Spacing" Value="1" />
-        </Style>
-        <Style x:Key="GlanceLabel" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
-            <Setter Property="Opacity" Value="0.6" />
-        </Style>
-        <Style x:Key="GlanceValue" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
-            <Setter Property="FontSize" Value="18" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-        </Style>
-        <Style x:Key="GlanceNote" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
-            <Setter Property="Opacity" Value="0.6" />
-            <Setter Property="TextWrapping" Value="NoWrap" />
-            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-        </Style>
-    </Page.Resources>
-
     <ScrollViewer Padding="24,16">
         <Grid>
             <Grid.ColumnDefinitions>
@@ -142,76 +124,6 @@
                     </StackPanel>
                 </Border>
             </Grid>
-
-            <TextBlock Text="At a glance" Style="{StaticResource SubtitleTextBlockStyle}" Margin="0,8,0,0" />
-            <!-- Two quiet rows: usage, then habits. Label over value; details are in the tooltips. -->
-            <Border Style="{StaticResource CardPanel}" Padding="20,14">
-                <Grid ColumnSpacing="24" RowSpacing="14">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-
-                    <StackPanel Grid.Row="0" Grid.Column="0" Style="{StaticResource GlanceCell}" ToolTipService.ToolTip="{x:Bind Vm.FiveHourDetail, Mode=OneWay}">
-                        <TextBlock Text="Last 5 hours" Style="{StaticResource GlanceLabel}" />
-                        <TextBlock Text="{x:Bind Vm.FiveHourTokens, Mode=OneWay}" Style="{StaticResource GlanceValue}" />
-                        <TextBlock Text="{x:Bind Vm.FiveHourBudgetText, Mode=OneWay}" Style="{StaticResource GlanceNote}" />
-                    </StackPanel>
-                    <StackPanel Grid.Row="0" Grid.Column="1" Style="{StaticResource GlanceCell}" ToolTipService.ToolTip="{x:Bind Vm.SevenDayDetail, Mode=OneWay}">
-                        <TextBlock Text="Last 7 days" Style="{StaticResource GlanceLabel}" />
-                        <TextBlock Text="{x:Bind Vm.SevenDayTokens, Mode=OneWay}" Style="{StaticResource GlanceValue}" />
-                        <TextBlock Text="{x:Bind Vm.SevenDayBudgetText, Mode=OneWay}" Style="{StaticResource GlanceNote}" />
-                    </StackPanel>
-                    <StackPanel Grid.Row="0" Grid.Column="2" Style="{StaticResource GlanceCell}" ToolTipService.ToolTip="{x:Bind Vm.TotalDetail, Mode=OneWay}">
-                        <TextBlock Text="All time" Style="{StaticResource GlanceLabel}" />
-                        <TextBlock Text="{x:Bind Vm.TotalTokensText, Mode=OneWay}" Style="{StaticResource GlanceValue}" />
-                        <TextBlock Text="tokens" Style="{StaticResource GlanceNote}" />
-                    </StackPanel>
-                    <StackPanel Grid.Row="0" Grid.Column="3" Style="{StaticResource GlanceCell}" ToolTipService.ToolTip="{x:Bind Vm.TotalCostNote, Mode=OneWay}">
-                        <TextBlock Text="Estimated cost" Style="{StaticResource GlanceLabel}" />
-                        <TextBlock Text="{x:Bind Vm.TotalCostText, Mode=OneWay}" Style="{StaticResource GlanceValue}" />
-                        <TextBlock Text="at API prices" Style="{StaticResource GlanceNote}" />
-                    </StackPanel>
-
-                    <StackPanel Grid.Row="1" Grid.Column="0" Style="{StaticResource GlanceCell}" ToolTipService.ToolTip="Estimated share of the weekly limit used, averaged over recent completed weeks">
-                        <TextBlock Text="Plan capacity used" Style="{StaticResource GlanceLabel}" />
-                        <TextBlock Text="{x:Bind Vm.KpiWeeklyText, Mode=OneWay}" Style="{StaticResource GlanceValue}" />
-                        <TextBlock Text="{x:Bind Vm.KpiWeeklyCaption, Mode=OneWay}" Style="{StaticResource GlanceNote}" />
-                    </StackPanel>
-                    <StackPanel Grid.Row="1" Grid.Column="1" Style="{StaticResource GlanceCell}" ToolTipService.ToolTip="Share of usage on Opus models, last 30 days">
-                        <TextBlock Text="On Opus" Style="{StaticResource GlanceLabel}" />
-                        <TextBlock Text="{x:Bind Vm.KpiOpusText, Mode=OneWay}" Style="{StaticResource GlanceValue}" />
-                        <TextBlock Text="of usage · 30 days" Style="{StaticResource GlanceNote}" />
-                    </StackPanel>
-                    <StackPanel Grid.Row="1" Grid.Column="2" Style="{StaticResource GlanceCell}" ToolTipService.ToolTip="Share of usage from turns carrying more than 150K tokens of context, last 30 days">
-                        <TextBlock Text="Heavy context" Style="{StaticResource GlanceLabel}" />
-                        <TextBlock Text="{x:Bind Vm.KpiContextText, Mode=OneWay}" Style="{StaticResource GlanceValue}" />
-                        <TextBlock Text="of usage over 150K" Style="{StaticResource GlanceNote}" />
-                    </StackPanel>
-                    <StackPanel Grid.Row="1" Grid.Column="3" Style="{StaticResource GlanceCell}" ToolTipService.ToolTip="{x:Bind Vm.SessionsCountCaption, Mode=OneWay}">
-                        <TextBlock Text="Sessions" Style="{StaticResource GlanceLabel}" />
-                        <TextBlock Text="{x:Bind Vm.SessionsCountText, Mode=OneWay}" Style="{StaticResource GlanceValue}" />
-                        <TextBlock Text="last 30 days" Style="{StaticResource GlanceNote}" />
-                    </StackPanel>
-                </Grid>
-            </Border>
-
-            <Border Style="{StaticResource CardPanel}">
-                <StackPanel Spacing="12">
-                    <TextBlock Text="Daily token usage (last 30 days)" Style="{StaticResource HeaderRowText}" />
-                    <lvc:CartesianChart
-                        Height="240"
-                        Series="{x:Bind Vm.DailySeries, Mode=OneWay}"
-                        XAxes="{x:Bind Vm.DailyXAxes, Mode=OneWay}"
-                        YAxes="{x:Bind Vm.DailyYAxes, Mode=OneWay}" />
-                </StackPanel>
-            </Border>
 
             <!-- Limit charts: weekly and context size side by side, the 5-hour timeline full width below. -->
             <Grid ColumnSpacing="12" RowSpacing="12">

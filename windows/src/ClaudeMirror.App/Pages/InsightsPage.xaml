@@ -6,9 +6,64 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:vm="using:ClaudeMirror.App.ViewModels"
+    xmlns:lvc="using:LiveChartsCore.SkiaSharpView.WinUI"
     mc:Ignorable="d">
 
     <Page.Resources>
+        <!-- At a glance: one hue per metric. Tints are translucent so the tiles read in light and dark themes. -->
+        <Style x:Key="GlanceTile" TargetType="Border">
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="14,12" />
+        </Style>
+        <Style x:Key="GlanceBadge" TargetType="Border">
+            <Setter Property="Width" Value="30" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="CornerRadius" Value="15" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+        </Style>
+        <Style x:Key="GlanceGlyph" TargetType="FontIcon">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+        <Style x:Key="GlanceLabel" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Opacity" Value="0.75" />
+        </Style>
+        <Style x:Key="GlanceValue" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
+            <Setter Property="FontSize" Value="20" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style x:Key="GlanceNote" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+            <Setter Property="Opacity" Value="0.7" />
+            <Setter Property="TextWrapping" Value="NoWrap" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+        <SolidColorBrush x:Key="BlueSolid" Color="#2F80ED" />
+        <SolidColorBrush x:Key="BlueTint" Color="#262F80ED" />
+        <SolidColorBrush x:Key="BlueEdge" Color="#592F80ED" />
+        <SolidColorBrush x:Key="VioletSolid" Color="#8E5CF7" />
+        <SolidColorBrush x:Key="VioletTint" Color="#268E5CF7" />
+        <SolidColorBrush x:Key="VioletEdge" Color="#598E5CF7" />
+        <SolidColorBrush x:Key="TealSolid" Color="#14A39A" />
+        <SolidColorBrush x:Key="TealTint" Color="#2614A39A" />
+        <SolidColorBrush x:Key="TealEdge" Color="#5914A39A" />
+        <SolidColorBrush x:Key="GreenSolid" Color="#2EA44F" />
+        <SolidColorBrush x:Key="GreenTint" Color="#262EA44F" />
+        <SolidColorBrush x:Key="GreenEdge" Color="#592EA44F" />
+        <SolidColorBrush x:Key="OrangeSolid" Color="#F2994A" />
+        <SolidColorBrush x:Key="OrangeTint" Color="#26F2994A" />
+        <SolidColorBrush x:Key="OrangeEdge" Color="#59F2994A" />
+        <SolidColorBrush x:Key="PinkSolid" Color="#E0559B" />
+        <SolidColorBrush x:Key="PinkTint" Color="#26E0559B" />
+        <SolidColorBrush x:Key="PinkEdge" Color="#59E0559B" />
+        <SolidColorBrush x:Key="RedSolid" Color="#E5484D" />
+        <SolidColorBrush x:Key="RedTint" Color="#26E5484D" />
+        <SolidColorBrush x:Key="RedEdge" Color="#59E5484D" />
+        <SolidColorBrush x:Key="AmberSolid" Color="#D9A400" />
+        <SolidColorBrush x:Key="AmberTint" Color="#26D9A400" />
+        <SolidColorBrush x:Key="AmberEdge" Color="#59D9A400" />
+
         <!-- Concise recommendation: impact + title, the next step and the payoff on one line each; everything else folds away. -->
         <DataTemplate x:Key="ActionCard" x:DataType="vm:InsightRow">
             <Border Style="{StaticResource CardPanel}" Margin="0,0,0,6" Padding="14,10">
@@ -82,7 +137,7 @@
                 </Grid.ColumnDefinitions>
                 <StackPanel VerticalAlignment="Bottom">
                     <TextBlock Text="Insights" Style="{StaticResource TitleTextBlockStyle}" />
-                    <TextBlock Text="Based on your last 30 days · charts are on the Dashboard · Claude's own take is under Personalized tips" Style="{StaticResource MetricDetail}" />
+                    <TextBlock Text="Based on your last 30 days · limit charts are on the Dashboard · Claude's own take is under Personalized tips" Style="{StaticResource MetricDetail}" />
                 </StackPanel>
                 <ComboBox Grid.Column="1" Header="Your plan" VerticalAlignment="Bottom" MinWidth="170"
                           SelectedIndex="{x:Bind Vm.SelectedPlanIndex, Mode=TwoWay}">
@@ -92,6 +147,176 @@
                     <ComboBoxItem Content="Max 20x ($200/mo)" />
                 </ComboBox>
             </Grid>
+
+            <!-- At a glance: usage on the top row, habits below; details are in the tooltips. -->
+            <TextBlock Text="At a glance" Style="{StaticResource SubtitleTextBlockStyle}" Margin="0,4,0,0" />
+            <Grid ColumnSpacing="12" RowSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource GlanceTile}"
+                        Background="{StaticResource BlueTint}" BorderBrush="{StaticResource BlueEdge}"
+                        ToolTipService.ToolTip="{x:Bind Vm.FiveHourDetail, Mode=OneWay}">
+                    <Grid ColumnSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource GlanceBadge}" Background="{StaticResource BlueSolid}">
+                            <FontIcon Glyph="&#xE823;" Style="{StaticResource GlanceGlyph}" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Spacing="1">
+                            <TextBlock Text="Last 5 hours" Style="{StaticResource GlanceLabel}" />
+                            <TextBlock Text="{x:Bind Vm.FiveHourTokens, Mode=OneWay}" Style="{StaticResource GlanceValue}" />
+                            <TextBlock Text="{x:Bind Vm.FiveHourBudgetText, Mode=OneWay}" Style="{StaticResource GlanceNote}" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+                <Border Grid.Row="0" Grid.Column="1" Style="{StaticResource GlanceTile}"
+                        Background="{StaticResource VioletTint}" BorderBrush="{StaticResource VioletEdge}"
+                        ToolTipService.ToolTip="{x:Bind Vm.SevenDayDetail, Mode=OneWay}">
+                    <Grid ColumnSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource GlanceBadge}" Background="{StaticResource VioletSolid}">
+                            <FontIcon Glyph="&#xE787;" Style="{StaticResource GlanceGlyph}" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Spacing="1">
+                            <TextBlock Text="Last 7 days" Style="{StaticResource GlanceLabel}" />
+                            <TextBlock Text="{x:Bind Vm.SevenDayTokens, Mode=OneWay}" Style="{StaticResource GlanceValue}" />
+                            <TextBlock Text="{x:Bind Vm.SevenDayBudgetText, Mode=OneWay}" Style="{StaticResource GlanceNote}" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+                <Border Grid.Row="0" Grid.Column="2" Style="{StaticResource GlanceTile}"
+                        Background="{StaticResource TealTint}" BorderBrush="{StaticResource TealEdge}"
+                        ToolTipService.ToolTip="{x:Bind Vm.TotalDetail, Mode=OneWay}">
+                    <Grid ColumnSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource GlanceBadge}" Background="{StaticResource TealSolid}">
+                            <FontIcon Glyph="&#xE81C;" Style="{StaticResource GlanceGlyph}" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Spacing="1">
+                            <TextBlock Text="All time" Style="{StaticResource GlanceLabel}" />
+                            <TextBlock Text="{x:Bind Vm.TotalTokensText, Mode=OneWay}" Style="{StaticResource GlanceValue}" />
+                            <TextBlock Text="tokens" Style="{StaticResource GlanceNote}" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+                <Border Grid.Row="0" Grid.Column="3" Style="{StaticResource GlanceTile}"
+                        Background="{StaticResource GreenTint}" BorderBrush="{StaticResource GreenEdge}"
+                        ToolTipService.ToolTip="{x:Bind Vm.TotalCostNote, Mode=OneWay}">
+                    <Grid ColumnSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource GlanceBadge}" Background="{StaticResource GreenSolid}">
+                            <FontIcon Glyph="&#xE8C7;" Style="{StaticResource GlanceGlyph}" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Spacing="1">
+                            <TextBlock Text="Estimated cost" Style="{StaticResource GlanceLabel}" />
+                            <TextBlock Text="{x:Bind Vm.TotalCostText, Mode=OneWay}" Style="{StaticResource GlanceValue}" />
+                            <TextBlock Text="at API prices" Style="{StaticResource GlanceNote}" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+                <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource GlanceTile}"
+                        Background="{StaticResource OrangeTint}" BorderBrush="{StaticResource OrangeEdge}"
+                        ToolTipService.ToolTip="Estimated share of the weekly limit used, averaged over recent completed weeks">
+                    <Grid ColumnSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource GlanceBadge}" Background="{StaticResource OrangeSolid}">
+                            <FontIcon Glyph="&#xEC4A;" Style="{StaticResource GlanceGlyph}" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Spacing="1">
+                            <TextBlock Text="Plan capacity used" Style="{StaticResource GlanceLabel}" />
+                            <TextBlock Text="{x:Bind Vm.KpiWeeklyText, Mode=OneWay}" Style="{StaticResource GlanceValue}" />
+                            <TextBlock Text="{x:Bind Vm.KpiWeeklyCaption, Mode=OneWay}" Style="{StaticResource GlanceNote}" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+                <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource GlanceTile}"
+                        Background="{StaticResource PinkTint}" BorderBrush="{StaticResource PinkEdge}"
+                        ToolTipService.ToolTip="Share of usage on Opus models, last 30 days">
+                    <Grid ColumnSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource GlanceBadge}" Background="{StaticResource PinkSolid}">
+                            <FontIcon Glyph="&#xE945;" Style="{StaticResource GlanceGlyph}" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Spacing="1">
+                            <TextBlock Text="On Opus" Style="{StaticResource GlanceLabel}" />
+                            <TextBlock Text="{x:Bind Vm.KpiOpusText, Mode=OneWay}" Style="{StaticResource GlanceValue}" />
+                            <TextBlock Text="of usage · 30 days" Style="{StaticResource GlanceNote}" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+                <Border Grid.Row="1" Grid.Column="2" Style="{StaticResource GlanceTile}"
+                        Background="{StaticResource RedTint}" BorderBrush="{StaticResource RedEdge}"
+                        ToolTipService.ToolTip="Share of usage from turns carrying more than 150K tokens of context, last 30 days">
+                    <Grid ColumnSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource GlanceBadge}" Background="{StaticResource RedSolid}">
+                            <FontIcon Glyph="&#xE8F1;" Style="{StaticResource GlanceGlyph}" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Spacing="1">
+                            <TextBlock Text="Heavy context" Style="{StaticResource GlanceLabel}" />
+                            <TextBlock Text="{x:Bind Vm.KpiContextText, Mode=OneWay}" Style="{StaticResource GlanceValue}" />
+                            <TextBlock Text="of usage over 150K" Style="{StaticResource GlanceNote}" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+                <Border Grid.Row="1" Grid.Column="3" Style="{StaticResource GlanceTile}"
+                        Background="{StaticResource AmberTint}" BorderBrush="{StaticResource AmberEdge}"
+                        ToolTipService.ToolTip="{x:Bind Vm.SessionsCountCaption, Mode=OneWay}">
+                    <Grid ColumnSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource GlanceBadge}" Background="{StaticResource AmberSolid}">
+                            <FontIcon Glyph="&#xE8BD;" Style="{StaticResource GlanceGlyph}" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Spacing="1">
+                            <TextBlock Text="Sessions" Style="{StaticResource GlanceLabel}" />
+                            <TextBlock Text="{x:Bind Vm.SessionsCountText, Mode=OneWay}" Style="{StaticResource GlanceValue}" />
+                            <TextBlock Text="last 30 days" Style="{StaticResource GlanceNote}" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <Border Style="{StaticResource CardPanel}">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="Daily token usage (last 30 days)" Style="{StaticResource HeaderRowText}" />
+                    <lvc:CartesianChart
+                        Height="240"
+                        Series="{x:Bind Vm.DailySeries, Mode=OneWay}"
+                        XAxes="{x:Bind Vm.DailyXAxes, Mode=OneWay}"
+                        YAxes="{x:Bind Vm.DailyYAxes, Mode=OneWay}" />
+                </StackPanel>
+            </Border>
 
             <!-- What to do -->
             <TextBlock Text="What to do" Style="{StaticResource SubtitleTextBlockStyle}" Margin="0,4,0,0" />

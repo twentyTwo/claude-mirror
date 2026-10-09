@@ -71,19 +71,20 @@ ZIP avoids that entirely; revisit MSIX if a real code-signing certificate shows 
     sessions take to get there, what turns past it cost, and a "How to start fresh"
     list (hand-off file + `/clear`, focused `/compact`, subagents, Esc Esc rewind…).
   - Charts for average usage per weekday and how context grows per turn (median and
-    75th percentile vs. the start-fresh line), then *At a glance*: two quiet rows —
-    usage (last 5 hours and 7 days with the *real* utilization percent and time to
-    reset, all-time tokens, estimated cost) and habits (average plan capacity used,
-    Opus share, heavy-context share, sessions in 30 days); token breakdowns are in the
-    tooltips — then charts in the form that fits each: daily tokens over 30 days as an
-    area, weekly limit used as columns with the projection, share of usage by context
-    size as columns (150K+ highlighted), and the last 7 days' 5-hour windows as a
-    timeline of bars, newest on top, against the 5-hour limit.
-- **Projects / Models / Sessions** — usage broken down per working directory, per
-  model, and per conversation session.
+    75th percentile vs. the start-fresh line), then charts in the form that fits each:
+    weekly limit used as columns with the projection, share of usage by context size
+    as columns (150K+ highlighted), and the last 7 days' 5-hour windows as a timeline
+    of bars, newest on top, against the 5-hour limit.
+- **Breakdown** — one menu item with three tabs, *Projects*, *Sessions* and *Models*:
+  usage broken down per working directory, per conversation session, and per model.
 - **Limits** — the live rate-limit numbers, where they come from, and optional token
   budgets used only as a fallback.
 - **Insights** — tips to use your subscription fully and spend fewer tokens:
+  - *At a glance*: a colour-coded tile per number — usage (last 5 hours and 7 days
+    with the *real* utilization percent and time to reset, all-time tokens, estimated
+    cost) and habits (average plan capacity used, Opus share, heavy-context share,
+    sessions in 30 days); token breakdowns are in the tooltips — followed by daily
+    tokens over 30 days as an area chart.
   - KPI tiles (plan capacity used, this week's pace, Opus share, heavy-context share)
     and charts: weekly limit used per week with the current week's projection,
     5-hour windows with the ones near the limit highlighted, a weekday × hour heat

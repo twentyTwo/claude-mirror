@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Page
+    x:Class="ClaudeMirror.App.Pages.BreakdownPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <!-- Projects, sessions and models under one menu item; each tab hosts its own page. -->
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Padding="24,16,24,0" Spacing="4">
+            <TextBlock Text="Breakdown" Style="{StaticResource TitleTextBlockStyle}" />
+            <SelectorBar x:Name="Tabs" SelectionChanged="OnTabChanged" Margin="-12,0,0,0">
+                <SelectorBarItem Text="Projects" Tag="projects">
+                    <SelectorBarItem.Icon>
+                        <FontIcon Glyph="&#xE8B7;" />
+                    </SelectorBarItem.Icon>
+                </SelectorBarItem>
+                <SelectorBarItem Text="Sessions" Tag="sessions">
+                    <SelectorBarItem.Icon>
+                        <FontIcon Glyph="&#xE8BD;" />
+                    </SelectorBarItem.Icon>
+                </SelectorBarItem>
+                <SelectorBarItem Text="Models" Tag="models">
+                    <SelectorBarItem.Icon>
+                        <FontIcon Glyph="&#xE9F5;" />
+                    </SelectorBarItem.Icon>
+                </SelectorBarItem>
+            </SelectorBar>
+        </StackPanel>
+
+        <Frame x:Name="TabFrame" Grid.Row="1" />
+    </Grid>
+</Page>

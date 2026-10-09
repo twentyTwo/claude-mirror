@@ -27,7 +27,7 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <TextBlock Text="Sessions" Style="{StaticResource TitleTextBlockStyle}" VerticalAlignment="Bottom" />
+            <TextBlock Text="Every session, all time · averages cover the last 30 days" Style="{StaticResource MetricDetail}" VerticalAlignment="Center" />
             <TextBox Grid.Column="1" Width="280" PlaceholderText="Filter by title, project, branch, model…"
                      Text="{x:Bind Vm.SessionFilter, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
         </Grid>

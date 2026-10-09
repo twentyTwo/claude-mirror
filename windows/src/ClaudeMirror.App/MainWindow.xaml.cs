@@ -117,9 +117,7 @@ public sealed partial class MainWindow : Window
         if (args.SelectedItem is not NavigationViewItem item || item.Tag is not string tag) return;
         var page = tag switch
         {
-            "projects" => typeof(ProjectsPage),
-            "models" => typeof(ModelsPage),
-            "sessions" => typeof(SessionsPage),
+            "breakdown" => typeof(BreakdownPage),
             "insights" => typeof(InsightsPage),
             "tips" => typeof(TipsPage),
             _ => typeof(DashboardPage),

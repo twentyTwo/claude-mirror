@@ -18,7 +18,6 @@
         <StackPanel Spacing="12">
 
             <StackPanel>
-                <TextBlock Text="Projects" Style="{StaticResource TitleTextBlockStyle}" />
                 <TextBlock Text="Charts cover the last 30 days at API list prices · the table is all time" Style="{StaticResource MetricDetail}" />
             </StackPanel>
 
