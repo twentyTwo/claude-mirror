@@ -20,7 +20,7 @@ build/
 node_modules/
 
 # MSIX packaging byproducts written next to the project
-windows/src/ClaudeLens.App/Add-AppDevPackage.ps1
-windows/src/ClaudeLens.App/Add-AppDevPackage.resources/
-windows/src/ClaudeLens.App/Install.ps1
-windows/src/ClaudeLens.App/ClaudeLens.App_*.msix
+windows/src/ClaudeMirror.App/Add-AppDevPackage.ps1
+windows/src/ClaudeMirror.App/Add-AppDevPackage.resources/
+windows/src/ClaudeMirror.App/Install.ps1
+windows/src/ClaudeMirror.App/ClaudeMirror.App_*.msix

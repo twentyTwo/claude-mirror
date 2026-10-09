@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Builds the Claude Lens MSIX bundle (x64 + ARM64), signs it, and stages
+    Builds the Claude Mirror MSIX bundle (x64 + ARM64), signs it, and stages
     release artifacts in <repo>\artifacts.
 
 .PARAMETER Version
@@ -20,7 +20,7 @@
 
 .NOTES
     If no PfxPath is given, the script reuses (or creates once, then reuses)
-    a self-signed "CN=ClaudeLens" certificate in CurrentUser\My so local
+    a self-signed "CN=ClaudeMirror" certificate in CurrentUser\My so local
     rebuilds keep a stable identity and updates install over the top.
     The appxmanifest Publisher must equal the certificate subject.
 #>
@@ -35,7 +35,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $repoRoot   = Split-Path -Parent $PSScriptRoot
-$project    = Join-Path $repoRoot 'windows\src\ClaudeLens.App\ClaudeLens.App.csproj'
+$project    = Join-Path $repoRoot 'windows\src\ClaudeMirror.App\ClaudeMirror.App.csproj'
 $projectDir = Split-Path -Parent $project
 $manifest   = Join-Path $projectDir 'Package.appxmanifest'
 $artifacts  = Join-Path $repoRoot 'artifacts'
@@ -63,14 +63,14 @@ if ($PfxPath) {
     Write-Host "Imported signing cert: $($signingCert.Subject) [$($signingCert.Thumbprint)]"
 } else {
     $signingCert = Get-ChildItem 'Cert:\CurrentUser\My' |
-        Where-Object { $_.Subject -eq 'CN=ClaudeLens' -and $_.FriendlyName -eq 'Claude Lens MSIX Signing' } |
+        Where-Object { $_.Subject -eq 'CN=ClaudeMirror' -and $_.FriendlyName -eq 'Claude Mirror MSIX Signing' } |
         Sort-Object NotAfter -Descending | Select-Object -First 1
     if (-not $signingCert) {
-        $signingCert = New-SelfSignedCertificate -Type Custom -Subject 'CN=ClaudeLens' `
-            -KeyUsage DigitalSignature -FriendlyName 'Claude Lens MSIX Signing' `
+        $signingCert = New-SelfSignedCertificate -Type Custom -Subject 'CN=ClaudeMirror' `
+            -KeyUsage DigitalSignature -FriendlyName 'Claude Mirror MSIX Signing' `
             -CertStoreLocation 'Cert:\CurrentUser\My' `
             -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}')
-        Write-Host "Created self-signed signing certificate CN=ClaudeLens (kept in CurrentUser\My for future builds)."
+        Write-Host "Created self-signed signing certificate CN=ClaudeMirror (kept in CurrentUser\My for future builds)."
     } else {
         Write-Host "Reusing signing cert: $($signingCert.Subject) [$($signingCert.Thumbprint)]"
     }
@@ -79,7 +79,7 @@ if ($PfxPath) {
 # --- Build x64 then ARM64 into a shared package dir; bundle on the last pass -
 try {
     # Packaging byproducts land next to the project; clear stale ones first.
-    Get-ChildItem $projectDir -Filter 'ClaudeLens.App_*.msix' -ErrorAction SilentlyContinue |
+    Get-ChildItem $projectDir -Filter 'ClaudeMirror.App_*.msix' -ErrorAction SilentlyContinue |
         Remove-Item -Force
     Remove-Item (Join-Path $artifacts 'bundle-stage') -Recurse -Force -ErrorAction SilentlyContinue
 
@@ -120,8 +120,8 @@ try {
 # Packages land next to the project (and sometimes under artifacts); the
 # unique file name makes a glob the reliable way to find them.
 $packages = @()
-$packages += Get-ChildItem $projectDir -Filter 'ClaudeLens.App_*.msix' -ErrorAction SilentlyContinue
-$packages += Get-ChildItem $artifacts -Recurse -Filter 'ClaudeLens.App_*.msix' -ErrorAction SilentlyContinue
+$packages += Get-ChildItem $projectDir -Filter 'ClaudeMirror.App_*.msix' -ErrorAction SilentlyContinue
+$packages += Get-ChildItem $artifacts -Recurse -Filter 'ClaudeMirror.App_*.msix' -ErrorAction SilentlyContinue
 $packages = $packages | Sort-Object Name -Unique
 if ($packages.Count -ne 2) { throw "Expected x64 and ARM64 packages, found: $($packages.Name -join ', ')" }
 $packages | ForEach-Object { Write-Host "  package: $($_.Name)" }
@@ -137,7 +137,7 @@ if (-not (Test-Path $makeappx) -or -not (Test-Path $signtool)) {
 $stage = Join-Path $artifacts 'bundle-stage'
 New-Item $stage -ItemType Directory -Force | Out-Null
 $packages | ForEach-Object { Copy-Item $_.FullName $stage -Force }
-$bundlePath = Join-Path $artifacts 'ClaudeLens.msixbundle'
+$bundlePath = Join-Path $artifacts 'ClaudeMirror.msixbundle'
 & $makeappx bundle /d $stage /p $bundlePath /v | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'makeappx bundle failed.' }
 Write-Host "`nBundle: $bundlePath"
@@ -145,12 +145,12 @@ Write-Host "`nBundle: $bundlePath"
 # --- Sign ----------------------------------------------------------------------
 & $signtool sign /fd SHA256 /sha1 $signingCert.Thumbprint $bundlePath
 if ($LASTEXITCODE -ne 0) { throw 'signtool failed.' }
-Write-Host "Signed: ClaudeLens.msixbundle"
+Write-Host "Signed: ClaudeMirror.msixbundle"
 
 # --- Stage artifacts ------------------------------------------------------------
 # The bundle is created directly in $artifacts; only the cert and installers
 # are staged here.
-$cerOut = Join-Path $artifacts 'ClaudeLens.cer'
+$cerOut = Join-Path $artifacts 'ClaudeMirror.cer'
 Export-Certificate -Cert $signingCert -FilePath $cerOut | Out-Null
 Export-Certificate -Cert $signingCert -FilePath $cerOut | Out-Null
 Copy-Item (Join-Path $PSScriptRoot 'Install.ps1') $artifacts -Force

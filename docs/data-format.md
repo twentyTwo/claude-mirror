@@ -1,6 +1,6 @@
 # Claude Code local data format (as observed)
 
-This document describes the local Claude Code files Claude Lens reads. The format
+This document describes the local Claude Code files Claude Mirror reads. The format
 is **unofficial and unversioned** — Claude Code may change it at any time. The
 parsers in both apps are therefore tolerant: unknown fields are ignored, and
 lines that fail to parse are skipped (counted, not fatal).
@@ -66,7 +66,7 @@ cachedUsageUtilization: {
 }
 ```
 
-Claude Lens prefers fetching the same payload live from
+Claude Mirror prefers fetching the same payload live from
 `GET https://api.anthropic.com/api/oauth/usage` with `Authorization: Bearer <token>` and
 `anthropic-beta: oauth-2025-04-20`, reusing the OAuth credentials Claude Code stores in
 `~/.claude/.credentials.json` (`claudeAiOauth.accessToken` / `refreshToken`; expired tokens

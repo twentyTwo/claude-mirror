@@ -1,4 +1,4 @@
-# Claude Lens
+# Claude Mirror
 
 A native Windows (WinUI 3) desktop app that shows your **Claude Code usage**: real
 rate-limit status (5-hour and weekly windows, straight from Claude Code's own cache),
@@ -15,13 +15,13 @@ the Windows App SDK workload) on Windows 10 17763+ / Windows 11.
 
 ```powershell
 # run the app
-dotnet run --project windows/src/ClaudeLens.App
+dotnet run --project windows/src/ClaudeMirror.App
 
 # run the tests
-dotnet test windows/tests/ClaudeLens.Core.Tests
+dotnet test windows/tests/ClaudeMirror.Core.Tests
 
 # quick CLI summary of your usage (same engine as the app)
-dotnet run --project windows/tools/ClaudeLens.Cli
+dotnet run --project windows/tools/ClaudeMirror.Cli
 #   add --insights for the local tips, --insights-ai to also ask Claude
 ```
 
@@ -31,14 +31,14 @@ to exit. The window auto-refreshes every 60 seconds.
 
 ## Install (no build)
 
-Grab a portable archive from [Releases](../../releases): `ClaudeLens-<version>-win-x64.zip`
+Grab a portable archive from [Releases](../../releases): `ClaudeMirror-<version>-win-x64.zip`
 for most PCs (`-win-arm64` for Surface/Qualcomm devices). Extract it anywhere and run
-`ClaudeLens.App.exe` — the .NET runtime and Windows App SDK are bundled, so there is
+`ClaudeMirror.App.exe` — the .NET runtime and Windows App SDK are bundled, so there is
 nothing to install and no admin rights needed. Windows may show a SmartScreen prompt
 because the archive is unsigned: *More info → Run anyway*.
 
-To start Claude Lens with Windows: press `Win+R`, type `shell:startup`, press Enter,
-and put a shortcut to `ClaudeLens.App.exe` in the folder that opens.
+To start Claude Mirror with Windows: press `Win+R`, type `shell:startup`, press Enter,
+and put a shortcut to `ClaudeMirror.App.exe` in the folder that opens.
 
 ## Building release archives
 
@@ -84,7 +84,7 @@ ZIP avoids that entirely; revisit MSIX if a real code-signing certificate shows 
     never conversation content. The call has no tools, skips your settings/hooks/MCP
     servers, and isn't saved as a session. It counts against your subscription
     (roughly $0.10 at API prices with Sonnet); the last result is kept in
-    `%LOCALAPPDATA%\ClaudeLensi-insights.json`.
+    `%LOCALAPPDATA%\ClaudeMirror\ai-insights.json`.
 
 ### The taskbar indicator
 
@@ -98,7 +98,7 @@ Both limits are visible on the taskbar button itself, and as text on the taskbar
   `5h` and `7d`, each filled to its live percent and colored independently
   (green < 70%, yellow < 90%, red beyond), redrawn whenever the limits move;
 - the **progress bar** on the button highlights the driving limit with the same colors;
-- the **window title** spells both out — `Claude Lens — 5h 13% · 7d 32%` — visible as the
+- the **window title** spells both out — `Claude Mirror — 5h 13% · 7d 32%` — visible as the
   taskbar label (with labels shown) and on hover.
 
 ## Where the data comes from
@@ -118,7 +118,7 @@ credentials are ever sent anywhere else.
 
 ## Settings
 
-`%LOCALAPPDATA%\ClaudeLens\settings.json`:
+`%LOCALAPPDATA%\ClaudeMirror\settings.json`:
 
 - `FiveHourTokenBudget` / `WeeklyTokenBudget` (tokens, `0` = disabled) — fallback
   pressure only when no rate-limit cache exists.
@@ -133,10 +133,10 @@ credentials are ever sent anywhere else.
 docs/data-format.md          # observed Claude Code data formats
 spec/fixtures/               # shared test transcripts (used by tests on both platforms)
 windows/
-  src/ClaudeLens.Core/       # parsing + aggregation engine (no UI)
-  src/ClaudeLens.App/        # WinUI 3 app (taskbar window + taskbar progress overlay)
-  tests/ClaudeLens.Core.Tests/
-  tools/ClaudeLens.Cli/      # console summary
+  src/ClaudeMirror.Core/       # parsing + aggregation engine (no UI)
+  src/ClaudeMirror.App/        # WinUI 3 app (taskbar window + taskbar progress overlay)
+  tests/ClaudeMirror.Core.Tests/
+  tools/ClaudeMirror.Cli/      # console summary
 macos/                       # parked skeleton — Swift package manifest + pricing table
 ```
 

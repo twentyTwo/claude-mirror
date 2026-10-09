@@ -1,8 +1,0 @@
-{
-  "_comment": "Estimated list prices, USD per 1M tokens. Edit a copy at %LOCALAPPDATA%/ClaudeLens/pricing.json to override. 'prefix' is matched against the start of message.model (longest match wins).",
-  "models": [
-    { "prefix": "claude-opus", "input": 15.0, "output": 75.0, "cacheRead": 1.875, "cacheWrite": 18.75 },
-    { "prefix": "claude-sonnet", "input": 3.0, "output": 15.0, "cacheRead": 0.3, "cacheWrite": 3.75 },
-    { "prefix": "claude-haiku", "input": 0.8, "output": 4.0, "cacheRead": 0.08, "cacheWrite": 1.0 }
-  ]
-}

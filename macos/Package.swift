@@ -2,18 +2,18 @@
 import PackageDescription
 
 let package = Package(
-    name: "ClaudeLens",
+    name: "ClaudeMirror",
     platforms: [.macOS(.v13)],
     targets: [
         .executableTarget(
-            name: "ClaudeLens",
-            path: "Sources/ClaudeLens",
+            name: "ClaudeMirror",
+            path: "Sources/ClaudeMirror",
             resources: [.copy("Resources/pricing.json")]
         ),
         .testTarget(
-            name: "ClaudeLensTests",
-            dependencies: ["ClaudeLens"],
-            path: "Tests/ClaudeLensTests"
+            name: "ClaudeMirrorTests",
+            dependencies: ["ClaudeMirror"],
+            path: "Tests/ClaudeMirrorTests"
         ),
     ]
 )

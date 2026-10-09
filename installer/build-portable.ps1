@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
-    Publishes Claude Lens as portable, self-contained ZIP archives (x64 +
-    ARM64) into <repo>\artifacts. Users extract and run ClaudeLens.App.exe;
+    Publishes Claude Mirror as portable, self-contained ZIP archives (x64 +
+    ARM64) into <repo>\artifacts. Users extract and run ClaudeMirror.App.exe;
     no installer, certificate, or runtime prerequisites.
 
 .PARAMETER Version
@@ -22,7 +22,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $repoRoot  = Split-Path -Parent $PSScriptRoot
-$project   = Join-Path $repoRoot 'windows\src\ClaudeLens.App\ClaudeLens.App.csproj'
+$project   = Join-Path $repoRoot 'windows\src\ClaudeMirror.App\ClaudeMirror.App.csproj'
 $artifacts = Join-Path $repoRoot 'artifacts\portable'
 
 if (-not (Test-Path $project)) { throw "Project not found: $project" }
@@ -55,10 +55,10 @@ foreach ($rid in @('win-x64', 'win-arm64')) {
         Sort-Object LastWriteTime -Descending | Select-Object -First 1
     if (-not $publishDir) { throw "Publish output for $rid not found under $projectBin." }
 
-    $exe = Join-Path $publishDir.FullName 'ClaudeLens.App.exe'
-    if (-not (Test-Path $exe)) { throw "ClaudeLens.App.exe missing in $($publishDir.FullName)." }
+    $exe = Join-Path $publishDir.FullName 'ClaudeMirror.App.exe'
+    if (-not (Test-Path $exe)) { throw "ClaudeMirror.App.exe missing in $($publishDir.FullName)." }
 
-    $zip = Join-Path $artifacts "ClaudeLens-$Version-$rid.zip"
+    $zip = Join-Path $artifacts "ClaudeMirror-$Version-$rid.zip"
     if (Test-Path $zip) { Remove-Item $zip -Force }
     Compress-Archive -Path (Join-Path $publishDir.FullName '*') -DestinationPath $zip -CompressionLevel Optimal
     Write-Host ("  {0}  ({1:N1} MB)  <- {2}" -f (Split-Path -Leaf $zip), ((Get-Item $zip).Length / 1MB), $publishDir.FullName)

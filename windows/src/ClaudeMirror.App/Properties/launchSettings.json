@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "ClaudeMirror.App (Package)": {
+      "commandName": "MsixPackage"
+    },
+    "ClaudeMirror.App (Unpackaged)": {
+      "commandName": "Project"
+    }
+  }
+}
