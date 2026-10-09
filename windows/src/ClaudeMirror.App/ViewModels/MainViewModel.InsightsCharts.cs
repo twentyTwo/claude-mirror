@@ -42,9 +42,6 @@ public partial class MainViewModel
     [ObservableProperty] public partial string KpiWeeklyText { get; private set; } = "–";
     [ObservableProperty] public partial string KpiWeeklyCaption { get; private set; } = "";
     [ObservableProperty] public partial double KpiWeeklyValue { get; private set; }
-    [ObservableProperty] public partial string KpiWeekText { get; private set; } = "–";
-    [ObservableProperty] public partial string KpiWeekCaption { get; private set; } = "";
-    [ObservableProperty] public partial double KpiWeekValue { get; private set; }
     [ObservableProperty] public partial string KpiOpusText { get; private set; } = "–";
     [ObservableProperty] public partial double KpiOpusValue { get; private set; }
     [ObservableProperty] public partial string KpiContextText { get; private set; } = "–";
@@ -91,14 +88,11 @@ public partial class MainViewModel
     private void BuildKpis(UsageProfile p)
     {
         var completed = p.CompletedWeeks;
-        var current = p.CurrentWeek;
-        var projected = Projected(p);
-
         if (completed.Count > 0)
         {
             var avg = completed.Average(w => w.EstimatedPercent!.Value);
             KpiWeeklyText = $"{avg:0}%";
-            KpiWeeklyCaption = $"average weekly use · last {completed.Count} wk";
+            KpiWeeklyCaption = $"avg week · last {completed.Count} wk";
             KpiWeeklyValue = Math.Min(100, avg);
         }
         else
@@ -106,20 +100,6 @@ public partial class MainViewModel
             KpiWeeklyText = "–";
             KpiWeeklyCaption = "needs live limit data";
             KpiWeeklyValue = 0;
-        }
-
-        if (current?.EstimatedPercent is { } cur)
-        {
-            KpiWeekText = $"{cur:0}%";
-            var reset = p.WeeklyResetsAt is { } r ? $" · resets {r.ToLocalTime().ToString("ddd HH:mm", CultureInfo.InvariantCulture)}" : "";
-            KpiWeekCaption = projected is { } pr ? $"on pace for {pr:0}%{reset}" : reset.TrimStart(' ', '·');
-            KpiWeekValue = Math.Min(100, cur);
-        }
-        else
-        {
-            KpiWeekText = "–";
-            KpiWeekCaption = "no weekly limit data";
-            KpiWeekValue = 0;
         }
 
         KpiOpusText = $"{p.OpusShare * 100:0}%";

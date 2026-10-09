@@ -9,8 +9,19 @@
     mc:Ignorable="d">
 
     <Page.Resources>
-        <Style x:Key="KpiValue" TargetType="TextBlock" BasedOn="{StaticResource MetricValue}">
-            <Setter Property="FontSize" Value="28" />
+        <Style x:Key="GlanceCell" TargetType="StackPanel">
+            <Setter Property="Spacing" Value="2" />
+            <Setter Property="Padding" Value="12,0" />
+        </Style>
+        <Style x:Key="GlanceValue" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
+            <Setter Property="FontSize" Value="20" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style x:Key="GlanceCaption" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+            <Setter Property="Opacity" Value="0.75" />
+            <Setter Property="TextWrapping" Value="WrapWholeWords" />
+            <Setter Property="MaxLines" Value="2" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
         </Style>
     </Page.Resources>
 
@@ -132,87 +143,73 @@
             </Grid>
 
             <TextBlock Text="At a glance" Style="{StaticResource SubtitleTextBlockStyle}" Margin="0,8,0,0" />
-            <!-- Windows and totals -->
-            <Grid ColumnSpacing="12">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
+            <!-- One compact strip of numbers; token breakdowns are in the tooltips. -->
+            <Border Style="{StaticResource CardPanel}" Padding="4,12">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
 
-                <Border Style="{StaticResource CardPanel}" Grid.Column="0">
-                    <StackPanel Spacing="4">
+                    <StackPanel Grid.Column="0" Style="{StaticResource GlanceCell}" ToolTipService.ToolTip="{x:Bind Vm.FiveHourDetail, Mode=OneWay}">
                         <TextBlock Text="Last 5 hours" Style="{StaticResource HeaderRowText}" />
-                        <TextBlock Text="{x:Bind Vm.FiveHourTokens, Mode=OneWay}" Style="{StaticResource MetricValue}" />
-                        <TextBlock Text="{x:Bind Vm.FiveHourDetail, Mode=OneWay}" Style="{StaticResource MetricDetail}" />
-                        <ProgressBar Value="0" Maximum="100" x:Name="FiveHourBar" Margin="0,6,0,0" />
-                        <TextBlock Text="{x:Bind Vm.FiveHourBudgetText, Mode=OneWay}" Style="{StaticResource MetricDetail}" />
+                        <TextBlock Text="{x:Bind Vm.FiveHourTokens, Mode=OneWay}" Style="{StaticResource GlanceValue}" />
+                        <ProgressBar x:Name="FiveHourBar" Value="0" Maximum="100" Margin="0,2" />
+                        <TextBlock Text="{x:Bind Vm.FiveHourBudgetText, Mode=OneWay}" Style="{StaticResource GlanceCaption}" />
                     </StackPanel>
-                </Border>
 
-                <Border Style="{StaticResource CardPanel}" Grid.Column="1">
-                    <StackPanel Spacing="4">
+                    <StackPanel Grid.Column="1" Style="{StaticResource GlanceCell}" BorderThickness="1,0,0,0" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                ToolTipService.ToolTip="{x:Bind Vm.SevenDayDetail, Mode=OneWay}">
                         <TextBlock Text="Last 7 days" Style="{StaticResource HeaderRowText}" />
-                        <TextBlock Text="{x:Bind Vm.SevenDayTokens, Mode=OneWay}" Style="{StaticResource MetricValue}" />
-                        <TextBlock Text="{x:Bind Vm.SevenDayDetail, Mode=OneWay}" Style="{StaticResource MetricDetail}" />
-                        <ProgressBar Value="0" Maximum="100" x:Name="SevenDayBar" Margin="0,6,0,0" />
-                        <TextBlock Text="{x:Bind Vm.SevenDayBudgetText, Mode=OneWay}" Style="{StaticResource MetricDetail}" />
+                        <TextBlock Text="{x:Bind Vm.SevenDayTokens, Mode=OneWay}" Style="{StaticResource GlanceValue}" />
+                        <ProgressBar x:Name="SevenDayBar" Value="0" Maximum="100" Margin="0,2" />
+                        <TextBlock Text="{x:Bind Vm.SevenDayBudgetText, Mode=OneWay}" Style="{StaticResource GlanceCaption}" />
                     </StackPanel>
-                </Border>
 
-                <Border Style="{StaticResource CardPanel}" Grid.Column="2">
-                    <StackPanel Spacing="4">
+                    <StackPanel Grid.Column="2" Style="{StaticResource GlanceCell}" BorderThickness="1,0,0,0" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                ToolTipService.ToolTip="{x:Bind Vm.TotalDetail, Mode=OneWay}">
                         <TextBlock Text="All time" Style="{StaticResource HeaderRowText}" />
-                        <TextBlock Text="{x:Bind Vm.TotalTokensText, Mode=OneWay}" Style="{StaticResource MetricValue}" />
-                        <TextBlock Text="{x:Bind Vm.TotalDetail, Mode=OneWay}" Style="{StaticResource MetricDetail}" />
-                        <TextBlock Text="Estimated cost" Style="{StaticResource HeaderRowText}" Margin="0,10,0,0" />
-                        <TextBlock Text="{x:Bind Vm.TotalCostText, Mode=OneWay}" FontSize="20" FontWeight="SemiBold" />
-                        <TextBlock Text="{x:Bind Vm.TotalCostNote, Mode=OneWay}" Style="{StaticResource MetricDetail}" />
+                        <TextBlock Text="{x:Bind Vm.TotalTokensText, Mode=OneWay}" Style="{StaticResource GlanceValue}" />
+                        <TextBlock Text="tokens incl. cache" Style="{StaticResource GlanceCaption}" />
                     </StackPanel>
-                </Border>
-            </Grid>
 
-            <!-- KPI tiles (last 30 days) -->
-            <Grid ColumnSpacing="12">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <Border Style="{StaticResource CardPanel}" Grid.Column="0">
-                    <StackPanel Spacing="4">
+                    <StackPanel Grid.Column="3" Style="{StaticResource GlanceCell}" BorderThickness="1,0,0,0" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                ToolTipService.ToolTip="{x:Bind Vm.TotalCostNote, Mode=OneWay}">
+                        <TextBlock Text="Estimated cost" Style="{StaticResource HeaderRowText}" />
+                        <TextBlock Text="{x:Bind Vm.TotalCostText, Mode=OneWay}" Style="{StaticResource GlanceValue}" />
+                        <TextBlock Text="all time, API prices" Style="{StaticResource GlanceCaption}" />
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="4" Style="{StaticResource GlanceCell}" BorderThickness="1,0,0,0" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                ToolTipService.ToolTip="{x:Bind Vm.KpiWeeklyCaption, Mode=OneWay}">
                         <TextBlock Text="Plan capacity used" Style="{StaticResource HeaderRowText}" />
-                        <TextBlock Text="{x:Bind Vm.KpiWeeklyText, Mode=OneWay}" Style="{StaticResource KpiValue}" />
-                        <ProgressBar Value="{x:Bind Vm.KpiWeeklyValue, Mode=OneWay}" Maximum="100" />
-                        <TextBlock Text="{x:Bind Vm.KpiWeeklyCaption, Mode=OneWay}" Style="{StaticResource MetricDetail}" />
+                        <TextBlock Text="{x:Bind Vm.KpiWeeklyText, Mode=OneWay}" Style="{StaticResource GlanceValue}" />
+                        <ProgressBar Value="{x:Bind Vm.KpiWeeklyValue, Mode=OneWay}" Maximum="100" Margin="0,2" />
+                        <TextBlock Text="{x:Bind Vm.KpiWeeklyCaption, Mode=OneWay}" Style="{StaticResource GlanceCaption}" />
                     </StackPanel>
-                </Border>
-                <Border Style="{StaticResource CardPanel}" Grid.Column="1">
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="This week" Style="{StaticResource HeaderRowText}" />
-                        <TextBlock Text="{x:Bind Vm.KpiWeekText, Mode=OneWay}" Style="{StaticResource KpiValue}" />
-                        <ProgressBar Value="{x:Bind Vm.KpiWeekValue, Mode=OneWay}" Maximum="100" />
-                        <TextBlock Text="{x:Bind Vm.KpiWeekCaption, Mode=OneWay}" Style="{StaticResource MetricDetail}" />
-                    </StackPanel>
-                </Border>
-                <Border Style="{StaticResource CardPanel}" Grid.Column="2">
-                    <StackPanel Spacing="4">
+
+                    <StackPanel Grid.Column="5" Style="{StaticResource GlanceCell}" BorderThickness="1,0,0,0" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                ToolTipService.ToolTip="Share of usage on Opus models, last 30 days">
                         <TextBlock Text="Usage on Opus" Style="{StaticResource HeaderRowText}" />
-                        <TextBlock Text="{x:Bind Vm.KpiOpusText, Mode=OneWay}" Style="{StaticResource KpiValue}" />
-                        <ProgressBar Value="{x:Bind Vm.KpiOpusValue, Mode=OneWay}" Maximum="100" />
-                        <TextBlock Text="share of usage · last 30 days" Style="{StaticResource MetricDetail}" />
+                        <TextBlock Text="{x:Bind Vm.KpiOpusText, Mode=OneWay}" Style="{StaticResource GlanceValue}" />
+                        <ProgressBar Value="{x:Bind Vm.KpiOpusValue, Mode=OneWay}" Maximum="100" Margin="0,2" />
+                        <TextBlock Text="last 30 days" Style="{StaticResource GlanceCaption}" />
                     </StackPanel>
-                </Border>
-                <Border Style="{StaticResource CardPanel}" Grid.Column="3">
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="Heavy-context usage" Style="{StaticResource HeaderRowText}" />
-                        <TextBlock Text="{x:Bind Vm.KpiContextText, Mode=OneWay}" Style="{StaticResource KpiValue}" />
-                        <ProgressBar Value="{x:Bind Vm.KpiContextValue, Mode=OneWay}" Maximum="100" />
-                        <TextBlock Text="from turns over 150K tokens" Style="{StaticResource MetricDetail}" />
+
+                    <StackPanel Grid.Column="6" Style="{StaticResource GlanceCell}" BorderThickness="1,0,0,0" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                ToolTipService.ToolTip="Share of usage from turns carrying more than 150K tokens of context, last 30 days">
+                        <TextBlock Text="Heavy context" Style="{StaticResource HeaderRowText}" />
+                        <TextBlock Text="{x:Bind Vm.KpiContextText, Mode=OneWay}" Style="{StaticResource GlanceValue}" />
+                        <ProgressBar Value="{x:Bind Vm.KpiContextValue, Mode=OneWay}" Maximum="100" Margin="0,2" />
+                        <TextBlock Text="turns over 150K" Style="{StaticResource GlanceCaption}" />
                     </StackPanel>
-                </Border>
-            </Grid>
+                </Grid>
+            </Border>
 
             <Border Style="{StaticResource CardPanel}">
                 <StackPanel Spacing="12">

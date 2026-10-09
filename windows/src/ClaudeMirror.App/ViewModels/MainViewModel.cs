@@ -153,12 +153,14 @@ public partial class MainViewModel : ObservableObject
             FiveHourBudgetText = fivePct is { } fp
                 ? $"{fp}% · resets {ResetText(fiveReset, s.AsOf)}"
                 : "no 5-hour data";
+            FiveHourDetail += ResetLine(fiveReset);
 
             var weekPct = rl.EffectiveSevenDayPercent;
             var weekReset = rl.SevenDay?.ResetsAt ?? rl.Limits.FirstOrDefault(l => l.Group == "weekly")?.ResetsAt;
             SevenDayBudgetText = weekPct is { } wp
                 ? $"{wp}% · resets {ResetText(weekReset, s.AsOf)}"
                 : "no weekly data";
+            SevenDayDetail += ResetLine(weekReset);
         }
         else
         {
@@ -299,10 +301,14 @@ public partial class MainViewModel : ObservableObject
     {
         if (resetsAt is null) return "—";
         var left = resetsAt.Value - now;
-        return left <= TimeSpan.Zero
-            ? resetsAt.Value.LocalDateTime.ToString("HH:mm")
-            : $"{resetsAt.Value.LocalDateTime:HH:mm} (in {(int)left.TotalHours}h {left.Minutes:D2}m)";
+        return left <= TimeSpan.Zero ? resetsAt.Value.LocalDateTime.ToString("HH:mm")
+            : left.TotalDays >= 1 ? $"in {(int)left.TotalDays}d {left.Hours}h"
+            : $"in {(int)left.TotalHours}h {left.Minutes:D2}m";
     }
+
+    /// <summary>Tooltip line with the exact reset time, which the compact caption leaves out.</summary>
+    private static string ResetLine(DateTimeOffset? resetsAt) =>
+        resetsAt is { } r ? $"\nresets {r.LocalDateTime.ToString("ddd HH:mm", System.Globalization.CultureInfo.InvariantCulture)}" : "";
 
     private void BuildChart(UsageSnapshot s)
     {
