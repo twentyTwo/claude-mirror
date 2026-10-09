@@ -249,6 +249,44 @@ public class ClaudeInsightsClientTests
         Assert.Null(r.Tips[1].Chart);
     }
 
+    [Theory]
+    [InlineData(new[] { "Sep 4", "Sep 11", "Sep 18", "Oct 2" }, new[] { 7.0, 119, 78, 71 }, "%", TipChartKind.Line)]
+    [InlineData(new[] { "06", "07", "08", "09" }, new[] { 39.0, 60, 125, 292 }, "turns", TipChartKind.Line)]
+    [InlineData(new[] { "Mon", "Tue", "Wed", "Thu" }, new[] { 9.0, 9, 1, 21 }, "%", TipChartKind.Column)]
+    [InlineData(new[] { "bounce-town", "bolo", "run-amok" }, new[] { 222_000.0, 131_000, 396_000 }, "tok", TipChartKind.Bars)]
+    [InlineData(new[] { "Opus", "Sonnet", "Haiku" }, new[] { 70.0, 25, 5 }, "%", TipChartKind.Donut)]
+    public void InfersChartKindFromTheData(string[] labels, double[] values, string unit, TipChartKind expected)
+    {
+        Assert.Equal(expected, TipCharts.Resolve(new TipChart("t", unit, labels, values)));
+    }
+
+    [Fact]
+    public void ChartKindFromClaudeIsKeptOnlyWhenTheDataFits()
+    {
+        var shares = new TipChart("t", "%", ["a", "b"], [60, 40]);
+        Assert.Equal(TipChartKind.Bars, TipCharts.Resolve(shares with { Kind = TipChartKind.Bars }));
+        // A line needs at least three points; a meter exactly one value.
+        Assert.NotEqual(TipChartKind.Line, TipCharts.Resolve(shares with { Kind = TipChartKind.Line }));
+        Assert.Equal(TipChartKind.Meter, TipCharts.Resolve(new TipChart("t", "%", ["This week"], [71], 100)));
+    }
+
+    [Fact]
+    public void ParsesMeterChartAndRejectsLoneValueWithoutTarget()
+    {
+        const string stdout = """
+            {"type":"result","is_error":false,"structured_output":{"summary":"S","tips":[
+               {"title":"A","why":"W","evidence":[],"actions":[],"expected":"E","category":"Utilization","impact":"high",
+                "chart":{"kind":"meter","title":"This week","unit":"%","labels":["Used"],"values":[71],"target":100}},
+               {"title":"B","why":"W","evidence":[],"actions":[],"expected":"E","category":"Habits","impact":"low",
+                "chart":{"kind":"meter","title":"Lone","unit":"%","labels":["Used"],"values":[71]}}]}}
+            """;
+
+        var r = ClaudeInsightsClient.ParseCliOutput(stdout, "sonnet", Now);
+
+        Assert.Equal(TipChartKind.Meter, r.Tips[0].Chart!.Kind);
+        Assert.Null(r.Tips[1].Chart);
+    }
+
     [Fact]
     public void FallsBackToJsonInsideResult()
     {

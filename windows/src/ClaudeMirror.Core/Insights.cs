@@ -21,7 +21,11 @@ public sealed record Insight(string Category, string Title, string Detail, Insig
 }
 
 /// <summary>A few labeled bars, e.g. weeks, weekdays or projects; Target draws a reference line.</summary>
-public sealed record TipChart(string Title, string Unit, IReadOnlyList<string> Labels, IReadOnlyList<double> Values, double? Target = null);
+public sealed record TipChart(string Title, string Unit, IReadOnlyList<string> Labels, IReadOnlyList<double> Values, double? Target = null)
+{
+    /// <summary>Claude's requested form; null lets <see cref="TipCharts.Resolve"/> infer it from the data.</summary>
+    public TipChartKind? Kind { get; init; }
+}
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum SubscriptionPlan { Unknown = 0, Pro = 1, Max5x = 2, Max20x = 3 }

@@ -34,6 +34,7 @@ public sealed class ClaudeInsightsClient
             "category":{"type":"string","enum":["Utilization","Cost","Habits"]},
             "impact":{"type":"string","enum":["high","medium","low"]},
             "chart":{"type":"object","properties":{
+              "kind":{"type":"string","enum":["line","bars","column","donut","meter"]},
               "title":{"type":"string"},
               "unit":{"type":"string"},
               "labels":{"type":"array","items":{"type":"string"}},
@@ -222,7 +223,7 @@ public sealed class ClaudeInsightsClient
         return new AiInsightsResult(now, model, summary, tips, costUsd);
     }
 
-    /// <summary>A usable chart: 2-12 bars with matching labels and finite values; anything else is dropped.</summary>
+    /// <summary>A usable chart: 1-12 values with matching labels (a single value needs a target); anything else is dropped.</summary>
     private static TipChart? ParseChart(JsonElement c)
     {
         if (c.ValueKind != JsonValueKind.Object) return null;
@@ -230,9 +231,10 @@ public sealed class ClaudeInsightsClient
         var values = c.TryGetProperty("values", out var v) && v.ValueKind == JsonValueKind.Array
             ? v.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.Number).Select(x => x.GetDouble()).ToList()
             : new List<double>();
-        if (labels.Count != values.Count || labels.Count is < 2 or > 12 || values.Any(x => !double.IsFinite(x))) return null;
+        if (labels.Count != values.Count || labels.Count is < 1 or > 12 || values.Any(x => !double.IsFinite(x))) return null;
         double? target = c.TryGetProperty("target", out var tg) && tg.ValueKind == JsonValueKind.Number && double.IsFinite(tg.GetDouble()) ? tg.GetDouble() : null;
-        return new TipChart(Str(c, "title") ?? "", Str(c, "unit") ?? "", labels, values, target);
+        if (labels.Count == 1 && target is null) return null; // a lone number needs something to compare against
+        return new TipChart(Str(c, "title") ?? "", Str(c, "unit") ?? "", labels, values, target) { Kind = TipCharts.Parse(Str(c, "kind")) };
     }
 
     /// <summary>The prompt: instructions plus the aggregated usage summary.</summary>
@@ -257,11 +259,17 @@ public sealed class ClaudeInsightsClient
         - "actions": 1-2 steps, at most 15 words each, tailored to their schedule and projects
           ("Thu 19:00: run /usage; under 70%, start a test pass in bolo"). Exact commands where relevant.
         - "expected": the payoff in at most 10 words, quantified where possible.
-        - "chart" (include it whenever a comparison makes the point faster than words): 2-8 bars
-          copied from the summary, e.g. estPercent per week, turns or estPercent per weekday, turns per
-          hour band, usd or Opus share per project. "unit" is a short suffix like "%", "turns" or "$".
-          "target" is an optional reference line (e.g. 80 for a weekly-use goal). Short labels ("Mon",
-          "Sep 18", "bolo"). Never compute values that aren't in the summary.
+        - "chart" (include it whenever numbers make the point faster than words). Values are copied
+          from the summary, never computed. Pick "kind" by what the numbers show, and use different
+          kinds across tips where the data allows — a page of identical bar charts is hard to scan:
+            "meter": ONE value against a target or limit (labels: 1 item, "target" required), e.g. this
+                     week's weeklyPercent vs 100, or a project's avg context vs the 100K fresh-context point.
+            "line": change over time, 3-12 points in time order (weeks, days, hours).
+            "donut": parts of one whole, 2-6 slices that add up (shares of usage by model or project).
+            "bars": a ranking of named things (projects, models, sessions), largest first.
+            "column": a few short categories side by side (weekdays).
+          "unit" is a short suffix like "%", "turns", "tok" or "$". "target" is an optional reference line
+          or the meter's goal. Short labels ("Mon", "Sep 18", "bolo").
         At least half the tips should be about utilization (category "Utilization").
 
         Rules:

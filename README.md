@@ -96,8 +96,11 @@ ZIP avoids that entirely; revisit MSIX if a real code-signing certificate shows 
     breaks, 150K+ context turns, and sessions that dominate spend.
 - **Personalized tips** — Claude's own read of your usage, kept short: a one-line
   verdict, then one card per tip with a title of at most 8 words, one sentence of why,
-  a small bar chart when the tip has data behind it (weeks, weekdays, hours, projects,
-  models — values copied from your summary), up to two steps and the payoff. The
+  a small chart when the tip has data behind it (values copied from your summary), up to
+  two steps and the payoff. The chart form follows the data: a meter for one number vs. a
+  target, a line for change over time, ranked bars for projects or models, a donut for
+  shares of a whole, columns for weekdays — Claude picks it, and older or unlabeled
+  charts get one inferred from the data. The
   supporting numbers sit behind **Data**.
   - **Analyze with Claude** runs your
     installed Claude Code CLI (`claude -p`, Sonnet by default) on an aggregated summary

@@ -43,10 +43,18 @@
                     <TextBlock Text="{x:Bind Title}" Style="{StaticResource BodyStrongTextBlockStyle}" FontSize="16" TextWrapping="Wrap" />
                     <TextBlock Text="{x:Bind Why}" Style="{StaticResource MetricDetail}" Visibility="{x:Bind HasWhy}" />
 
+                    <!-- The chart form follows the data: line, ranked bars, columns, donut or a meter. -->
                     <StackPanel Visibility="{x:Bind HasChart}" Spacing="2" Margin="0,4,0,0">
                         <TextBlock Text="{x:Bind ChartTitle}" Style="{StaticResource MetricDetail}" FontSize="11" />
-                        <lvc:CartesianChart Height="140" Series="{x:Bind Series}" XAxes="{x:Bind XAxes}" YAxes="{x:Bind YAxes}"
+                        <StackPanel Visibility="{x:Bind IsMeter}" Orientation="Horizontal" Spacing="10" Margin="0,2,0,0">
+                            <TextBlock Text="{x:Bind MeterText}" FontSize="26" FontWeight="SemiBold" VerticalAlignment="Bottom" />
+                            <TextBlock Text="{x:Bind MeterCaption}" Style="{StaticResource MetricDetail}" VerticalAlignment="Bottom" Margin="0,0,0,5" />
+                        </StackPanel>
+                        <lvc:CartesianChart Visibility="{x:Bind IsCartesian}" Height="{x:Bind ChartHeight}"
+                                            Series="{x:Bind Series}" XAxes="{x:Bind XAxes}" YAxes="{x:Bind YAxes}"
                                             Sections="{x:Bind Sections}" />
+                        <lvc:PieChart Visibility="{x:Bind IsPie}" Height="{x:Bind ChartHeight}"
+                                      Series="{x:Bind Series}" LegendPosition="Right" />
                     </StackPanel>
 
                     <ItemsControl ItemsSource="{x:Bind Steps}" Margin="0,2,0,0">
