@@ -71,11 +71,11 @@ ZIP avoids that entirely; revisit MSIX if a real code-signing certificate shows 
     sessions take to get there, what turns past it cost, and a "How to start fresh"
     list (hand-off file + `/clear`, focused `/compact`, subagents, Esc Esc rewind…).
   - Charts for average usage per weekday and how context grows per turn (median and
-    75th percentile vs. the start-fresh line), then *At a glance*: one compact strip
-    with the last-5-hours and last-7-days windows (*real* utilization percent and time
-    to reset), all-time tokens, estimated cost, average plan capacity used, Opus share
-    and heavy-context share — token breakdowns are in the tooltips — and a 30-day
-    daily chart.
+    75th percentile vs. the start-fresh line), then *At a glance*: two quiet rows —
+    usage (last 5 hours and 7 days with the *real* utilization percent and time to
+    reset, all-time tokens, estimated cost) and habits (average plan capacity used,
+    Opus share, heavy-context share, sessions in 30 days); token breakdowns are in the
+    tooltips — and a 30-day daily chart.
 - **Projects / Models / Sessions** — usage broken down per working directory, per
   model, and per conversation session.
 - **Limits** — the live rate-limit numbers, where they come from, and optional token

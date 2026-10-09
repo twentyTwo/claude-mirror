@@ -19,29 +19,14 @@ public sealed partial class DashboardPage : Page
         InitializeComponent();
         Vm.PropertyChanged += OnVmPropertyChanged;
         Unloaded += (_, _) => Vm.PropertyChanged -= OnVmPropertyChanged;
-        ApplyBars();
         BuildRhythm();
         BuildRhythmLegend();
     }
 
     private void OnVmPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(MainViewModel.FiveHourBudgetText) or nameof(MainViewModel.SevenDayBudgetText))
-            ApplyBars();
-        else if (e.PropertyName == nameof(MainViewModel.RhythmGrid))
+        if (e.PropertyName == nameof(MainViewModel.RhythmGrid))
             BuildRhythm();
-    }
-
-    private void ApplyBars()
-    {
-        var p = Vm.LastPressure;
-        FiveHourBar.Value = (p?.FiveHourFraction ?? 0) * 100;
-        SevenDayBar.Value = (p?.WeeklyFraction ?? 0) * 100;
-
-        var brush = Vm.PressureBrush as SolidColorBrush;
-        var color = brush?.Color ?? Microsoft.UI.Colors.Gray;
-        FiveHourBar.Foreground = new SolidColorBrush(color);
-        SevenDayBar.Foreground = new SolidColorBrush(color);
     }
 
     /// <summary>
