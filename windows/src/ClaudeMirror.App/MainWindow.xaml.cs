@@ -108,8 +108,8 @@ public sealed partial class MainWindow : Window
     {
         if (e.PropertyName == nameof(MainViewModel.WindowTitle))
         {
+            // The percentages go in the window title only (taskbar hover, Alt+Tab); in the window the pill already shows them.
             Title = _vm.WindowTitle;
-            AppTitleBar.Title = _vm.WindowTitle;
         }
         else if (e.PropertyName == nameof(MainViewModel.PressureText))
         {
@@ -132,6 +132,8 @@ public sealed partial class MainWindow : Window
             TipsStaleBadge.Visibility = _vm.AiTipsStale ? Visibility.Visible : Visibility.Collapsed;
         }
     }
+
+    private void OnPaneToggleRequested(TitleBar sender, object args) => Nav.IsPaneOpen = !Nav.IsPaneOpen;
 
     private void OnNavSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {

@@ -19,7 +19,7 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <TitleBar x:Name="AppTitleBar" Title="Claude Mirror">
+        <TitleBar x:Name="AppTitleBar" Title="Claude Mirror" IsPaneToggleButtonVisible="True" PaneToggleRequested="OnPaneToggleRequested">
             <TitleBar.IconSource>
                 <ImageIconSource ImageSource="Assets/AppIcon.ico" />
             </TitleBar.IconSource>
@@ -53,6 +53,7 @@
             x:Name="Nav"
             Grid.Row="1"
             IsBackButtonVisible="Collapsed"
+            IsPaneToggleButtonVisible="False"
             IsSettingsVisible="False"
             SelectionChanged="OnNavSelectionChanged"
             OpenPaneLength="180">
@@ -76,11 +77,11 @@
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE734;" />
                     </NavigationViewItem.Icon>
-                </NavigationViewItem>
                     <NavigationViewItem.InfoBadge>
                         <InfoBadge x:Name="TipsStaleBadge" Style="{ThemeResource AttentionDotInfoBadgeStyle}" Visibility="Collapsed"
                                    ToolTipService.ToolTip="These tips are out of date" />
                     </NavigationViewItem.InfoBadge>
+                </NavigationViewItem>
             </NavigationView.MenuItems>
             <Frame x:Name="ContentFrame" />
         </NavigationView>
