@@ -106,7 +106,7 @@ public partial class MainViewModel
         var values = w.Days.Select(d => Math.Round(calibrated ? d.AvgPercent!.Value : d.Share * 100, 1)).ToArray();
         WeekdayChartTitle = calibrated ? "Average day · % of the weekly limit" : "Share of usage by weekday";
         var unit = calibrated ? "% of weekly limit on an average day" : "% of usage";
-        WeekdaySeries = [Stacked("Usage", values, Colors.Blue, unit)];
+        WeekdaySeries = [Stacked("Usage", values, Colors.Lead, unit)];
         WeekdayXAxes = [CategoryAxis(w.Days.Select((d, i) =>
             i == w.Heaviest ? d.Label + " ▲" : i == w.Lightest ? d.Label + " ▼" : d.Label).ToArray())];
         WeekdayYAxes = [PercentAxis(null)];
@@ -132,8 +132,8 @@ public partial class MainViewModel
 
         GrowthSeries =
         [
-            Line("Typical session (median)", pt => pt.Median, Colors.Blue),
-            Line("Longer sessions (p75)", pt => pt.Upper, Colors.Orange),
+            Line("Typical session (median)", pt => pt.Median, Colors.Lead),
+            Line("Longer sessions (p75)", pt => pt.Upper, Colors.Second),
         ];
         GrowthXAxes = [new Axis
         {

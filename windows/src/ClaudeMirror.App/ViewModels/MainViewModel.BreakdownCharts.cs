@@ -66,7 +66,7 @@ public partial class MainViewModel
             {
                 Name = "Est. cost per turn",
                 Values = perTurn.Select(m => m.PerTurn).ToArray(),
-                Fill = new SolidColorPaint(Colors.Blue),
+                Fill = new SolidColorPaint(Colors.Lead),
                 Rx = 4,
                 Ry = 4,
                 MaxBarWidth = 22,

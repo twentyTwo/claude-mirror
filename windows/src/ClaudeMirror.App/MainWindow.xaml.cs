@@ -17,6 +17,8 @@ public sealed partial class MainWindow : Window
     private readonly MainViewModel _vm;
     private IntPtr _dynamicIcon;          // HICON currently applied to the window
     private string? _dynamicIconKey;      // what it was rendered from
+    private readonly Windows.UI.ViewManagement.UISettings _uiSettings = new();
+    private bool _retheming;             // mid accent swap: ignore the theme flip it causes
 
     public MainWindow()
     {
@@ -32,17 +34,15 @@ public sealed partial class MainWindow : Window
 
         // The root's ActualTheme is the single source of truth: it resolves the user's
         // choice against Windows and changes live when Windows flips app mode.
-        var preference = _vm.ThemePreference;
-        Root.RequestedTheme = AppTheme.ToElementTheme(preference);
-        (preference switch
-        {
-            AppThemePreference.Light => ThemeLightItem,
-            AppThemePreference.Dark => ThemeDarkItem,
-            _ => ThemeSystemItem,
-        }).IsChecked = true;
+        Root.RequestedTheme = AppTheme.ToElementTheme(_vm.ThemePreference);
         Root.ActualThemeChanged += (_, _) => SyncTheme();
         Root.Loaded += (_, _) => SyncTheme();
         SyncTheme();
+        // Default mirrors the Windows accent, so it follows when the user changes that.
+        _uiSettings.ColorValuesChanged += (_, _) => DispatcherQueue.TryEnqueue(() =>
+        {
+            if (_vm.ColorTheme == AppColorTheme.Default) RefreshAccent();
+        });
         AppWindow.SetIcon("Assets/AppIcon.ico");
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1100, 720));
 
@@ -143,6 +143,7 @@ public sealed partial class MainWindow : Window
             "breakdown" => typeof(BreakdownPage),
             "insights" => typeof(InsightsPage),
             "tips" => typeof(TipsPage),
+            "settings" => typeof(SettingsPage),
             _ => typeof(DashboardPage),
         };
         if (ContentFrame.CurrentSourcePageType != page)
@@ -152,20 +153,41 @@ public sealed partial class MainWindow : Window
     private async void OnRefreshClick(object sender, RoutedEventArgs e) =>
         await _vm.RefreshCommand.ExecuteAsync(null);
 
-    private void OnThemeClick(object sender, RoutedEventArgs e)
+    public void SetThemePreference(AppThemePreference preference)
     {
-        if (sender is not FrameworkElement { Tag: string tag } || !Enum.TryParse<AppThemePreference>(tag, out var preference)) return;
         _vm.ThemePreference = preference;
         Root.RequestedTheme = AppTheme.ToElementTheme(preference);
+    }
+
+    public void SetColorTheme(AppColorTheme color)
+    {
+        if (color == AppTheme.ColorTheme) return;
+        _vm.ColorTheme = color;
+        RefreshAccent();
+        SyncTheme();
+    }
+
+    private void RefreshAccent()
+    {
+        AppTheme.ApplyAccent(_vm.ColorTheme);
+
+        // Accent brushes are resolved per theme and cached, so the tree only picks up
+        // the new ones on a theme change: flip to the other theme and straight back.
+        var requested = Root.RequestedTheme;
+        _retheming = true;
+        Root.RequestedTheme = Root.ActualTheme == ElementTheme.Dark ? ElementTheme.Light : ElementTheme.Dark;
+        Root.RequestedTheme = requested;
+        _retheming = false;
     }
 
     /// <summary>Carries the resolved theme to what XAML can't restyle by itself: caption buttons, code-built colors, live charts.</summary>
     private void SyncTheme()
     {
+        if (_retheming) return;
         var dark = Root.ActualTheme == ElementTheme.Dark;
         AppWindow.TitleBar.PreferredTheme = dark ? TitleBarTheme.Dark : TitleBarTheme.Light;
-        if (AppTheme.IsDark == dark) return;
-        AppTheme.Apply(dark);
+        if (AppTheme.IsDark == dark && AppTheme.ColorTheme == _vm.ColorTheme) return;
+        AppTheme.Apply(dark, _vm.ColorTheme);
         PressurePill.Background = _vm.PressureColors.Tint;
         PressureText.Foreground = _vm.PressureColors.Text;
         RepaintCharts(ContentFrame);

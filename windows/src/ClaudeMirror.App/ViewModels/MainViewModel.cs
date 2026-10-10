@@ -77,6 +77,18 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
+    /// <summary>Accent and lead chart color; the window applies it, this only persists it.</summary>
+    public AppColorTheme ColorTheme
+    {
+        get => _engine.Settings.ColorTheme;
+        set
+        {
+            if (value == _engine.Settings.ColorTheme) return;
+            _engine.Settings.ColorTheme = value;
+            _engine.Settings.Save();
+        }
+    }
+
     public MainViewModel(DispatcherQueue dispatcher)
     {
         _engine = new AnalysisEngine();
@@ -343,8 +355,8 @@ public partial class MainViewModel : ObservableObject
             {
                 Values = values,
                 Name = "Tokens",
-                Stroke = new SolidColorPaint(Colors.Blue) { StrokeThickness = 2 },
-                Fill = new SolidColorPaint(Colors.Blue.WithAlpha(0x40)),
+                Stroke = new SolidColorPaint(Colors.Lead) { StrokeThickness = 2 },
+                Fill = new SolidColorPaint(Colors.Lead.WithAlpha(0x40)),
                 GeometrySize = 0,
                 LineSmoothness = 0.2,
                 YToolTipLabelFormatter = pt => Formatting.CompactTokens((long)pt.Coordinate.PrimaryValue) + " tokens",
