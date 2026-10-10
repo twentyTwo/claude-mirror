@@ -29,7 +29,8 @@ public sealed class UsageProfile
     public static readonly TimeSpan Week = TimeSpan.FromDays(7);
     /// <summary>A pause this long ends a "work stretch".</summary>
     public static readonly TimeSpan StretchGap = TimeSpan.FromHours(2);
-    private const int MinCalibrationPercent = 3;
+    /// <summary>Below this real percent the reading is too coarse to scale other windows from.</summary>
+    public const int MinCalibrationPercent = 3;
     public const long LargeContextTokens = 150_000;
 
     private static readonly (string Label, long Min, long Max)[] Buckets =
