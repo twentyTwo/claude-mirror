@@ -77,6 +77,10 @@
                         <FontIcon Glyph="&#xE734;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
+                    <NavigationViewItem.InfoBadge>
+                        <InfoBadge x:Name="TipsStaleBadge" Style="{ThemeResource AttentionDotInfoBadgeStyle}" Visibility="Collapsed"
+                                   ToolTipService.ToolTip="These tips are out of date" />
+                    </NavigationViewItem.InfoBadge>
             </NavigationView.MenuItems>
             <Frame x:Name="ContentFrame" />
         </NavigationView>

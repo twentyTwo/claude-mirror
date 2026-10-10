@@ -215,6 +215,7 @@ public partial class MainViewModel : ObservableObject
 
         _lastSnapshot = s;
         UpdateRuleInsights();
+        UpdateAiFreshness();
 
         BuildChart(s);
         Projects = s.Projects.Select(pr => new ProjectRow(

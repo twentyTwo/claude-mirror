@@ -23,6 +23,7 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
         _vm = App.Vm;
         _vm.PropertyChanged += OnVmPropertyChanged;
+        TipsStaleBadge.Visibility = _vm.AiTipsStale ? Visibility.Visible : Visibility.Collapsed;
 
         _taskbarStrip = new TaskbarStripWindow();
 
@@ -125,6 +126,10 @@ public sealed partial class MainWindow : Window
         else if (e.PropertyName == nameof(MainViewModel.AsOfText))
         {
             AsOfText.Text = _vm.AsOfText;
+        }
+        else if (e.PropertyName == nameof(MainViewModel.AiTipsStale))
+        {
+            TipsStaleBadge.Visibility = _vm.AiTipsStale ? Visibility.Visible : Visibility.Collapsed;
         }
     }
 

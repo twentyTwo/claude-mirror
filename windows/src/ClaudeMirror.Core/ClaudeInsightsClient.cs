@@ -6,7 +6,14 @@ using System.Text.Json;
 namespace ClaudeMirror.Core;
 
 /// <summary>Personalized tips returned by Claude, persisted so reopening the app doesn't spend usage again.</summary>
-public sealed record AiInsightsResult(DateTimeOffset GeneratedAt, string Model, string Summary, IReadOnlyList<Insight> Tips, double? CostUsd);
+public sealed record AiInsightsResult(DateTimeOffset GeneratedAt, string Model, string Summary, IReadOnlyList<Insight> Tips, double? CostUsd)
+{
+    /// <summary>Tips quote "this week" figures, so they go stale when the week resets (or after 7 days without limit data).</summary>
+    public bool IsStale(DateTimeOffset now, DateTimeOffset? weeklyResetsAt) =>
+        weeklyResetsAt is { } reset
+            ? GeneratedAt < UsageProfile.WeekStart(now, reset)
+            : now - GeneratedAt > UsageProfile.Week;
+}
 
 /// <summary>
 /// Asks Claude for personalized tips through the locally installed Claude Code

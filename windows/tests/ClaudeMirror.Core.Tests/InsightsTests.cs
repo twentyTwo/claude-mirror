@@ -362,4 +362,20 @@ public class ClaudeInsightsClientTests
             File.Delete(path);
         }
     }
+
+    [Theory]
+    [InlineData(-1, 5, false)]    // generated yesterday, week started 2 days ago
+    [InlineData(-3, 5, true)]     // generated before this week started
+    [InlineData(-3, null, false)] // no limit data: under a week old
+    [InlineData(-8, null, true)]  // no limit data: over a week old
+    [InlineData(-3, -1, true)]    // reset time already passed (old limit data): the week started then
+    [InlineData(0, -1, false)]
+    [InlineData(-3, -9, true)]    // reset passed 9 days ago: rolled forward, the week started 2 days ago
+    [InlineData(-1, -9, false)]
+    public void TipsGoStaleWhenTheWeekResets(int generatedDaysAgo, int? resetInDays, bool stale)
+    {
+        var result = new AiInsightsResult(Now.AddDays(generatedDaysAgo), "sonnet", "S", Array.Empty<Insight>(), null);
+
+        Assert.Equal(stale, result.IsStale(Now, resetInDays is { } d ? Now.AddDays(d) : null));
+    }
 }

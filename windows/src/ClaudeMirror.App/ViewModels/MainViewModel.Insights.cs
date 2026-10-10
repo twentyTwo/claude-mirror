@@ -30,7 +30,13 @@ public partial class MainViewModel
     [ObservableProperty] public partial IReadOnlyList<TipRow> TipsRight { get; private set; } = Array.Empty<TipRow>();
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasAiSummary))] public partial string AiSummary { get; private set; } = "";
     public bool HasAiSummary => AiSummary.Length > 0;
-    [ObservableProperty] public partial string AiStatusText { get; private set; } = "";
+    /// <summary>The saved tips predate the current week (or are over a week old): prompt for a new analysis.</summary>
+    [ObservableProperty] public partial bool AiTipsStale { get; private set; }
+    // Freshness card: when the tips were generated, whether they still match the week, and how to refresh them.
+    [ObservableProperty] public partial string AiFreshHeadline { get; private set; } = "";
+    [ObservableProperty] public partial string AiFreshDetail { get; private set; } = "";
+    [ObservableProperty] public partial string AiFreshPill { get; private set; } = "";
+    [ObservableProperty] public partial StatusColors AiFreshColors { get; private set; } = AppTheme.Status.Info;
     [ObservableProperty] public partial string AiErrorText { get; private set; } = "";
     [ObservableProperty] public partial bool HasAiError { get; private set; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(IsAiIdle))] public partial bool IsAiRunning { get; private set; }
@@ -77,9 +83,13 @@ public partial class MainViewModel
     {
         if (_lastSnapshot is not { } snapshot) return;
         IsAiRunning = true;
+        AiTipsStale = false;
         HasAiError = false;
         AiErrorText = "";
-        AiStatusText = $"Asking Claude ({_engine.Settings.InsightsModel})… this usually takes about a minute.";
+        AiFreshHeadline = $"Asking Claude ({_engine.Settings.InsightsModel})…";
+        AiFreshDetail = "This usually takes about a minute. Your current tips stay below until the new ones arrive.";
+        AiFreshPill = "Analyzing";
+        AiFreshColors = AppTheme.Status.Info;
         try
         {
             var plan = _engine.Settings.Plan;
@@ -111,11 +121,11 @@ public partial class MainViewModel
 
     private void ApplyAiResult()
     {
+        UpdateAiFreshness();
         if (_aiResult is not { } r)
         {
             AiSummary = "";
             TipsLeft = TipsRight = Array.Empty<TipRow>();
-            AiStatusText = "Not generated yet.";
             return;
         }
         AiSummary = r.Summary;
@@ -123,8 +133,61 @@ public partial class MainViewModel
         var tips = r.Tips.OrderByDescending(t => t.Impact).Select(ToTip).ToList();
         TipsLeft = tips.Where((_, i) => i % 2 == 0).ToList();
         TipsRight = tips.Where((_, i) => i % 2 == 1).ToList();
-        var cost = r.CostUsd is { } c ? $" · ~{Formatting.CompactUsd(c)} at API prices" : "";
-        AiStatusText = $"Generated {r.GeneratedAt.LocalDateTime:yyyy-MM-dd HH:mm} with {r.Model}{cost}";
+    }
+
+    /// <summary>Freshness card for the saved tips; re-evaluated on every refresh, since time and the week move on.</summary>
+    private void UpdateAiFreshness()
+    {
+        if (IsAiRunning) { AiTipsStale = false; return; }
+        const string refresh = "Press Analyze with Claude to refresh them with your latest usage.";
+        if (_aiResult is not { } r)
+        {
+            AiTipsStale = false;
+            AiFreshHeadline = "No tips yet";
+            AiFreshDetail = "Press Analyze with Claude to get tips based on your last 30 days of usage.";
+            AiFreshPill = "Not generated";
+            AiFreshColors = AppTheme.Status.Info;
+            return;
+        }
+        var now = DateTimeOffset.Now;
+        var cost = r.CostUsd is { } c ? $" (~{Formatting.CompactUsd(c)} at API prices)" : "";
+        var basis = $"Based on your usage up to then, with {r.Model}{cost}.";
+        AiFreshHeadline = $"Generated {DayText(r.GeneratedAt, now)} · {AgoText(now - r.GeneratedAt)}";
+
+        var reset = _lastSnapshot?.RateLimits?.EffectiveSevenDayResetsAt;
+        AiTipsStale = r.IsStale(now, reset);
+        if (AiTipsStale)
+        {
+            var why = reset is { } rs
+                ? $"That was before your week reset on {UsageProfile.WeekStart(now, rs).LocalDateTime:ddd HH:mm}, so the weekly figures in them are old."
+                : "That is more than a week back, so your usage has changed since.";
+            AiFreshDetail = $"{why} {refresh}";
+            AiFreshPill = "Out of date";
+            AiFreshColors = AppTheme.Status.Warning;
+        }
+        else
+        {
+            AiFreshDetail = $"{basis} {refresh}";
+            AiFreshPill = "Up to date";
+            AiFreshColors = AppTheme.Status.Ok;
+        }
+    }
+
+    private static string DayText(DateTimeOffset at, DateTimeOffset now)
+    {
+        var local = at.LocalDateTime;
+        var days = (now.LocalDateTime.Date - local.Date).Days;
+        var day = days == 0 ? "today" : days == 1 ? "yesterday" : local.ToString("ddd MMM d", System.Globalization.CultureInfo.InvariantCulture);
+        return $"{day} at {local:HH:mm}";
+    }
+
+    private static string AgoText(TimeSpan age)
+    {
+        static string N(int n, string unit) => $"{n} {unit}{(n == 1 ? "" : "s")} ago";
+        return age.TotalMinutes < 1 ? "just now"
+            : age.TotalHours < 1 ? N((int)age.TotalMinutes, "minute")
+            : age.TotalDays < 1 ? N((int)age.TotalHours, "hour")
+            : N((int)age.TotalDays, "day");
     }
 
     private static InsightRow ToRow(Insight i) => new(

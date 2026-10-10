@@ -83,6 +83,13 @@ public sealed class UsageProfile
     public WeekEstimate? CurrentWeek => Weeks.LastOrDefault(w => w.IsCurrent);
     public IReadOnlyList<WeekEstimate> CompletedWeeks => Weeks.Where(w => !w.IsCurrent && w.EstimatedPercent is not null).ToList();
 
+    /// <summary>
+    /// Start of the limit week containing <paramref name="now"/>. Resets repeat every 7 days, so a reset
+    /// time that has already passed (limit data from an old cache) is rolled forward.
+    /// </summary>
+    public static DateTimeOffset WeekStart(DateTimeOffset now, DateTimeOffset reset) =>
+        reset > now ? reset - Week * Math.Ceiling((reset - now) / Week) : reset + Week * Math.Floor((now - reset) / Week);
+
     public static long ContextTokens(UsageRecord r) => r.InputTokens + r.CacheReadTokens + r.CacheCreationTokens;
 
     public static string ProjectName(UsageRecord r) =>

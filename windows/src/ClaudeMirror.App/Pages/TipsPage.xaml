@@ -90,41 +90,54 @@
             </Grid.ColumnDefinitions>
         <StackPanel Spacing="12">
 
-            <!-- Header: what this is, which model, run it -->
-            <Grid ColumnSpacing="8">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <StackPanel VerticalAlignment="Bottom">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <TextBlock Text="Personalized tips" Style="{StaticResource TitleTextBlockStyle}" />
-                        <FontIcon Glyph="&#xE946;" FontSize="14" Opacity="0.6" VerticalAlignment="Center"
-                                  ToolTipService.ToolTip="Runs your local Claude Code CLI with a 30-day usage summary (counts, model and project names, timings, limit percentages). No conversation content is sent, Claude gets no tools, and the call isn't saved as a session. Uses a little of your plan." />
+            <!-- Header: what this is -->
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Text="Personalized tips" Style="{StaticResource TitleTextBlockStyle}" />
+                <FontIcon Glyph="&#xE946;" FontSize="14" Opacity="0.6" VerticalAlignment="Center"
+                          ToolTipService.ToolTip="Runs your local Claude Code CLI with a 30-day usage summary (counts, model and project names, timings, limit percentages). No conversation content is sent, Claude gets no tools, and the call isn't saved as a session. Uses a little of your plan." />
+            </StackPanel>
+
+            <!-- Freshness: when these tips were generated, whether they still match the week, and the button that refreshes them -->
+            <Border Style="{StaticResource CardPanel}" Padding="16,14"
+                    Background="{x:Bind Vm.AiFreshColors.Tint, Mode=OneWay}"
+                    BorderBrush="{x:Bind Vm.AiFreshColors.Solid, Mode=OneWay}" BorderThickness="4,1,1,1">
+                <Grid ColumnSpacing="12" RowSpacing="10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon Glyph="&#xE823;" FontSize="26" VerticalAlignment="Center"
+                              Foreground="{x:Bind Vm.AiFreshColors.Text, Mode=OneWay}" />
+                    <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <TextBlock Text="{x:Bind Vm.AiFreshHeadline, Mode=OneWay}" Style="{StaticResource SubtitleTextBlockStyle}" />
+                            <Border Background="{x:Bind Vm.AiFreshColors.Solid, Mode=OneWay}" CornerRadius="10" Padding="9,2" VerticalAlignment="Center">
+                                <TextBlock Text="{x:Bind Vm.AiFreshPill, Mode=OneWay}" FontSize="11" FontWeight="SemiBold"
+                                           Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+                            </Border>
+                        </StackPanel>
+                        <TextBlock Text="{x:Bind Vm.AiFreshDetail, Mode=OneWay}" Style="{StaticResource RowText}" TextWrapping="Wrap" />
                     </StackPanel>
-                    <TextBlock Text="{x:Bind Vm.AiStatusText, Mode=OneWay}" Style="{StaticResource MetricDetail}" />
-                </StackPanel>
-                <ComboBox Grid.Column="1" SelectedIndex="{x:Bind Vm.SelectedInsightsModelIndex, Mode=TwoWay}" MinWidth="110"
-                          VerticalAlignment="Bottom" IsEnabled="{x:Bind Vm.IsAiIdle, Mode=OneWay}"
-                          ToolTipService.ToolTip="Model used for the analysis">
-                    <ComboBoxItem Content="Sonnet" />
-                    <ComboBoxItem Content="Haiku" />
-                    <ComboBoxItem Content="Opus" />
-                </ComboBox>
-                <Button Grid.Column="2" Style="{StaticResource AccentButtonStyle}" VerticalAlignment="Bottom"
-                        Command="{x:Bind Vm.AnalyzeWithClaudeCommand}">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <FontIcon Glyph="&#xE945;" FontSize="14" />
-                        <TextBlock Text="Analyze with Claude" />
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <ProgressRing IsActive="{x:Bind Vm.IsAiRunning, Mode=OneWay}" Width="20" Height="20" />
+                        <ComboBox SelectedIndex="{x:Bind Vm.SelectedInsightsModelIndex, Mode=TwoWay}" MinWidth="110"
+                                  IsEnabled="{x:Bind Vm.IsAiIdle, Mode=OneWay}"
+                                  ToolTipService.ToolTip="Model used for the analysis">
+                            <ComboBoxItem Content="Sonnet" />
+                            <ComboBoxItem Content="Haiku" />
+                            <ComboBoxItem Content="Opus" />
+                        </ComboBox>
+                        <Button Style="{StaticResource AccentButtonStyle}" Command="{x:Bind Vm.AnalyzeWithClaudeCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE945;" FontSize="14" />
+                                <TextBlock Text="Analyze with Claude" />
+                            </StackPanel>
+                        </Button>
+                        <Button Content="Cancel" Command="{x:Bind Vm.AnalyzeWithClaudeCancelCommand}" Visibility="{x:Bind Vm.IsAiRunning, Mode=OneWay}" />
                     </StackPanel>
-                </Button>
-                <Button Grid.Column="3" Content="Cancel" VerticalAlignment="Bottom"
-                        Command="{x:Bind Vm.AnalyzeWithClaudeCancelCommand}" Visibility="{x:Bind Vm.IsAiRunning, Mode=OneWay}" />
-                <ProgressRing Grid.Column="4" IsActive="{x:Bind Vm.IsAiRunning, Mode=OneWay}" Width="20" Height="20" VerticalAlignment="Bottom" />
-            </Grid>
+                </Grid>
+            </Border>
 
             <InfoBar IsOpen="{x:Bind Vm.HasAiError, Mode=OneWay}" Severity="Error" IsClosable="False"
                      Title="Couldn't get tips" Message="{x:Bind Vm.AiErrorText, Mode=OneWay}" />
