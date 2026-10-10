@@ -51,6 +51,8 @@ public partial class MainViewModel
     [ObservableProperty] public partial ICartesianAxis[] WeeklyXAxes { get; private set; } = [];
     [ObservableProperty] public partial ICartesianAxis[] WeeklyYAxes { get; private set; } = [];
     [ObservableProperty] public partial IEnumerable<IChartElement> WeeklySections { get; private set; } = [];
+    [ObservableProperty] public partial bool HasWeeklyNote { get; private set; }
+    [ObservableProperty] public partial string WeeklyNote { get; private set; } = "";
 
     [ObservableProperty] public partial bool HasWindowsChart { get; private set; }
     [ObservableProperty] public partial string WindowsTitle { get; private set; } = "";
@@ -113,13 +115,20 @@ public partial class MainViewModel
 
     private void BuildWeeklyChart(UsageProfile p)
     {
-        HasWeeklyChart = p.Weeks.Count > 0 && p.Weeks.All(w => w.EstimatedPercent is not null);
+        // Earlier weeks are only estimated once the current week is high enough to calibrate against;
+        // until then (e.g. right after a reset) show the current week alone rather than nothing.
+        var weeks = p.Weeks.Where(w => w.EstimatedPercent is not null).ToList();
+        HasWeeklyChart = weeks.Count > 0;
+        HasWeeklyNote = HasWeeklyChart && weeks.Count < p.Weeks.Count;
+        WeeklyNote = HasWeeklyNote
+            ? $"Earlier weeks appear once this week passes {UsageProfile.MinCalibrationPercent}% — they're estimated from it."
+            : "";
         if (!HasWeeklyChart) return;
 
-        var used = p.Weeks.Select(w => w.EstimatedPercent!.Value).ToArray();
+        var used = weeks.Select(w => w.EstimatedPercent!.Value).ToArray();
         var proj = Projected(p);
-        var rest = p.Weeks.Select(w => w.IsCurrent && proj is { } pr ? Math.Max(0, pr - w.EstimatedPercent!.Value) : 0).ToArray();
-        var labels = p.Weeks.Select(w => w.IsCurrent ? "This week" : w.Start.ToLocalTime().ToString("MMM d", CultureInfo.InvariantCulture)).ToArray();
+        var rest = weeks.Select(w => w.IsCurrent && proj is { } pr ? Math.Max(0, pr - w.EstimatedPercent!.Value) : 0).ToArray();
+        var labels = weeks.Select(w => w.IsCurrent ? "This week" : w.Start.ToLocalTime().ToString("MMM d", CultureInfo.InvariantCulture)).ToArray();
 
         WeeklySeries =
         [

@@ -145,6 +145,8 @@
                                             YAxes="{x:Bind Vm.WeeklyYAxes, Mode=OneWay}"
                                             Sections="{x:Bind Vm.WeeklySections, Mode=OneWay}"
                                             LegendPosition="Top" />
+                        <TextBlock Text="{x:Bind Vm.WeeklyNote, Mode=OneWay}" Style="{StaticResource MetricDetail}" TextWrapping="Wrap"
+                                   Visibility="{x:Bind Vm.HasWeeklyNote, Mode=OneWay}" />
                         <TextBlock Text="Needs live limit data from Claude Code." Style="{StaticResource MetricDetail}"
                                    Visibility="{x:Bind Vm.NoWeeklyChart, Mode=OneWay}" />
                     </StackPanel>
