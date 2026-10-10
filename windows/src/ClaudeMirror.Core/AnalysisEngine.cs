@@ -4,13 +4,15 @@ namespace ClaudeMirror.Core;
 public sealed class AnalysisEngine
 {
     private readonly TranscriptLoader _loader = new();
+    private readonly CalibrationStore _calibration;
 
     public string ClaudeDirectory { get; }
     public AppSettings Settings { get; }
     public CostEstimator Cost { get; }
 
-    public AnalysisEngine(AppSettings? settings = null)
+    public AnalysisEngine(AppSettings? settings = null, CalibrationStore? calibration = null)
     {
+        _calibration = calibration ?? new CalibrationStore(CalibrationStore.DefaultPath);
         Settings = settings ?? AppSettings.Load();
         ClaudeDirectory = string.IsNullOrWhiteSpace(Settings.ClaudeDirectoryOverride)
             ? TranscriptLoader.DefaultClaudeDirectory
@@ -26,7 +28,16 @@ public sealed class AnalysisEngine
             ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         var (userTier, orgTier) = Aggregator.ReadRateLimitTiers(home);
         var rateLimits = RateLimitReader.Read(home);
+        // Claude Code's cache is a real reading too, even when a live fetch replaces it for display.
+        _calibration.Observe(rateLimits, records, r => Cost.EstimateCost(r) ?? 0);
         return Aggregator.Build(records, now.Value, Cost, userTier, orgTier, rateLimits: rateLimits, sessionTitles: _loader.SessionTitles);
+    }
+
+    /// <summary>Usage profile whose estimates are calibrated on every limit reading seen so far, including this snapshot's.</summary>
+    public UsageProfile Profile(UsageSnapshot snapshot)
+    {
+        _calibration.Observe(snapshot.RateLimits, snapshot.Records, r => Cost.EstimateCost(r) ?? 0);
+        return UsageProfile.Build(snapshot, Cost, _calibration.Best(snapshot.AsOf));
     }
 
     /// <summary>Real cached limits when available; otherwise the user's token budgets.</summary>

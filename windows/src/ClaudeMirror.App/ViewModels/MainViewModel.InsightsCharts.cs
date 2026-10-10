@@ -121,7 +121,7 @@ public partial class MainViewModel
         HasWeeklyChart = weeks.Count > 0;
         HasWeeklyNote = HasWeeklyChart && weeks.Count < p.Weeks.Count;
         WeeklyNote = HasWeeklyNote
-            ? $"Earlier weeks appear once this week passes {UsageProfile.MinCalibrationPercent}% — they're estimated from it."
+            ? $"Earlier weeks appear once a limit reading of {UsageProfile.MinCalibrationPercent}% or more is available — they're estimated from it."
             : "";
         if (!HasWeeklyChart) return;
 
@@ -156,7 +156,7 @@ public partial class MainViewModel
         if (p.FiveHourCalibrated)
         {
             var values = blocks.Select(b => b.EstimatedPercent!.Value).ToArray();
-            WindowsTitle = "5-hour windows · last 7 days · % of the 5-hour limit";
+            WindowsTitle = "5-hour windows · last 7 days · estimated % of the 5-hour limit";
             labels = blocks.Select(b => $"{When(b)} · {b.EstimatedPercent:0}%").ToArray();
             WindowsSeries = values.Any(v => v >= 90)
                 ? [Timeline("Under 90%", values, v => v < 90, Colors.Blue), Timeline("90%+ (near limit)", values, v => v >= 90, Colors.Orange)]

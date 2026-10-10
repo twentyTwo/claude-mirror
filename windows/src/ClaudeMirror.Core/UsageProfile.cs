@@ -19,8 +19,9 @@ public sealed record ContextBucket(string Label, long MinTokens, long MaxTokens,
 /// Derived usage statistics shared by the rule-based insights and the summary sent
 /// to Claude: calibrated weekly/5-hour utilization history, working rhythm and a
 /// per-project profile. Costs are API list-price estimates and serve as the proxy
-/// for limit consumption: the cost spent in the current window divided by its real
-/// percent gives "dollars per percent", which converts earlier windows to percents.
+/// for limit consumption: the cost spent in a window divided by its real percent
+/// gives "dollars per percent", which converts other windows to percents. Remembered
+/// readings (<see cref="Calibration"/>) are preferred; the current window is the fallback.
 /// </summary>
 public sealed class UsageProfile
 {
@@ -89,7 +90,7 @@ public sealed class UsageProfile
 
     public static bool IsOpus(UsageRecord r) => r.Model.Contains("opus", StringComparison.OrdinalIgnoreCase);
 
-    public static UsageProfile Build(UsageSnapshot s, CostEstimator cost)
+    public static UsageProfile Build(UsageSnapshot s, CostEstimator cost, Calibration? calibration = null)
     {
         var now = s.AsOf;
         double Cost(UsageRecord r) => cost.EstimateCost(r) ?? 0;
@@ -98,9 +99,11 @@ public sealed class UsageProfile
 
         var rl = s.RateLimits;
         var weeklyPct = rl?.EffectiveSevenDayPercent;
-        var weeklyReset = rl?.SevenDay?.ResetsAt ?? rl?.Limits.FirstOrDefault(l => l.Group == "weekly" || l.Kind == "weekly_all")?.ResetsAt;
+        var weeklyReset = rl?.EffectiveSevenDayResetsAt;
         var fivePct = rl?.EffectiveFiveHourPercent;
-        var fiveReset = rl?.FiveHour?.ResetsAt ?? rl?.Limits.FirstOrDefault(l => l.Kind is "session" or "five_hour")?.ResetsAt;
+        var fiveReset = rl?.EffectiveFiveHourResetsAt;
+        // The percents describe usage up to when they were fetched, which can be minutes before `now`.
+        var readAt = rl is not null && rl.FetchedAt < now ? rl.FetchedAt : now;
 
         // Rhythm.
         var byHour = new int[24];
@@ -141,9 +144,9 @@ public sealed class UsageProfile
             WeeklyResetsAt = weeklyReset,
             FiveHourPercent = fivePct,
             FiveHourResetsAt = fiveReset,
-            Weeks = BuildWeeks(all, now, weeklyPct, weeklyReset, Cost, out var weeklyPerPercent),
+            Weeks = BuildWeeks(all, now, readAt, weeklyPct, weeklyReset, Cost, calibration?.WeeklyDollarsPerPercent, out var weeklyPerPercent),
             WeeklyCostPerPercent = weeklyPerPercent,
-            FiveHourBlocks = BuildBlocks(all, now, fivePct, fiveReset, Cost, out var calibrated),
+            FiveHourBlocks = BuildBlocks(all, now, readAt, fivePct, fiveReset, Cost, calibration?.FiveHourDollarsPerPercent, out var calibrated),
             FiveHourCalibrated = calibrated,
             TurnsByHour = byHour,
             TurnsByWeekday = byWeekday,
@@ -161,13 +164,15 @@ public sealed class UsageProfile
     }
 
     private static IReadOnlyList<WeekEstimate> BuildWeeks(
-        List<UsageRecord> all, DateTimeOffset now, int? pct, DateTimeOffset? reset, Func<UsageRecord, double> cost, out double? perPercent)
+        List<UsageRecord> all, DateTimeOffset now, DateTimeOffset readAt, int? pct, DateTimeOffset? reset, Func<UsageRecord, double> cost,
+        double? remembered, out double? perPercent)
     {
         perPercent = null;
         if (pct is null || reset is null || reset <= now || all.Count == 0) return Array.Empty<WeekEstimate>();
         var currentStart = reset.Value - Week;
         var currentCost = all.Where(r => r.Timestamp >= currentStart && r.Timestamp <= now).Sum(cost);
-        perPercent = pct >= MinCalibrationPercent && currentCost > 0 ? currentCost / pct.Value : null;
+        var readCost = all.Where(r => r.Timestamp >= currentStart && r.Timestamp <= readAt).Sum(cost);
+        perPercent = remembered ?? (pct >= MinCalibrationPercent && readCost > 0 ? readCost / pct.Value : null);
 
         var weeks = new List<WeekEstimate>();
         for (int i = 4; i >= 1; i--)
@@ -176,22 +181,27 @@ public sealed class UsageProfile
             var end = start + Week;
             if (end <= all[0].Timestamp) continue; // before Claude Code was in use
             var c = all.Where(r => r.Timestamp >= start && r.Timestamp < end).Sum(cost);
-            weeks.Add(new WeekEstimate(start, end, c, perPercent is { } k ? c / k : (double?)null, IsCurrent: false));
+            weeks.Add(new WeekEstimate(start, end, c, perPercent is { } k ? Math.Min(100, c / k) : (double?)null, IsCurrent: false));
         }
         weeks.Add(new WeekEstimate(currentStart, now, currentCost, pct, IsCurrent: true));
         return weeks;
     }
 
     private static IReadOnlyList<WindowBlock> BuildBlocks(
-        List<UsageRecord> all, DateTimeOffset now, int? pct, DateTimeOffset? reset, Func<UsageRecord, double> cost, out bool calibrated)
+        List<UsageRecord> all, DateTimeOffset now, DateTimeOffset readAt, int? pct, DateTimeOffset? reset, Func<UsageRecord, double> cost,
+        double? remembered, out bool calibrated)
     {
-        double? perPercent = null;
-        if (pct >= MinCalibrationPercent && reset is { } r5 && r5 > now)
+        double? perPercent = remembered;
+        // The real window currently open, when the limits report one.
+        DateTimeOffset? openStart = pct is not null && reset is { } r5 && r5 > now ? r5 - FiveHours : null;
+        if (perPercent is null && pct >= MinCalibrationPercent && openStart is { } os)
         {
-            var c = all.Where(r => r.Timestamp >= r5 - FiveHours && r.Timestamp <= now).Sum(cost);
-            if (c > 0) perPercent = c / pct.Value;
+            var c = all.Where(r => r.Timestamp >= os && r.Timestamp <= readAt).Sum(cost);
+            if (c > 0) perPercent = c / pct!.Value;
         }
         calibrated = perPercent is not null;
+        // A window can't exceed its limit, so an estimate above 100 only means the calibration is low.
+        double? Estimate(double sum) => perPercent is { } k ? Math.Min(100, sum / k) : null;
 
         var blocks = new List<WindowBlock>();
         DateTimeOffset? start = null;
@@ -201,7 +211,7 @@ public sealed class UsageProfile
         {
             if (start is null || r.Timestamp >= start.Value + FiveHours)
             {
-                if (start is { } st) blocks.Add(new WindowBlock(st, turns, sum, perPercent is { } k ? sum / k : null));
+                if (start is { } st) blocks.Add(new WindowBlock(st, turns, sum, Estimate(sum)));
                 start = r.Timestamp;
                 turns = 0;
                 sum = 0;
@@ -209,7 +219,9 @@ public sealed class UsageProfile
             turns++;
             sum += cost(r);
         }
-        if (start is { } last) blocks.Add(new WindowBlock(last, turns, sum, perPercent is { } k2 ? sum / k2 : null));
+        // The open window shows its real percent, so it agrees with the limit readout.
+        if (start is { } last)
+            blocks.Add(new WindowBlock(last, turns, sum, calibrated && openStart is { } open && last >= open ? pct : Estimate(sum)));
         return blocks;
     }
 

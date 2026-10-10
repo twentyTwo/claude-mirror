@@ -41,6 +41,12 @@ public sealed record RateLimitInfo(
     public int? EffectiveSevenDayPercent =>
         SevenDay?.UtilizationPercent
         ?? Limits.FirstOrDefault(l => l.Group == "weekly" || l.Kind == "weekly_all")?.Percent;
+
+    public DateTimeOffset? EffectiveFiveHourResetsAt =>
+        FiveHour?.ResetsAt ?? Limits.FirstOrDefault(l => l.Kind is "session" or "five_hour")?.ResetsAt;
+
+    public DateTimeOffset? EffectiveSevenDayResetsAt =>
+        SevenDay?.ResetsAt ?? Limits.FirstOrDefault(l => l.Group == "weekly" || l.Kind == "weekly_all")?.ResetsAt;
 }
 
 public static class RateLimitReader

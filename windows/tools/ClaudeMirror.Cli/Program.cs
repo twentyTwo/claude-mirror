@@ -30,14 +30,14 @@ foreach (var d in snapshot.Daily.TakeLast(7))
 
 if (args.Contains("--insights") || args.Contains("--insights-ai"))
 {
-    var insights = InsightsEngine.Analyze(snapshot, engine.Cost, engine.Settings.Plan);
+    var insights = InsightsEngine.Analyze(engine.Profile(snapshot), engine.Cost, engine.Settings.Plan);
     Console.WriteLine();
     Console.WriteLine($"Insights (plan: {Plans.Label(engine.Settings.Plan)}):");
     foreach (var i in insights) PrintInsight(i);
 
     if (args.Contains("--insights-ai"))
     {
-        var summary = ClaudeInsightsClient.BuildUsageSummary(snapshot, engine.Cost, engine.Settings.Plan, insights);
+        var summary = ClaudeInsightsClient.BuildUsageSummary(engine.Profile(snapshot), engine.Cost, engine.Settings.Plan, insights);
         Console.WriteLine();
         Console.WriteLine($"Asking Claude ({engine.Settings.InsightsModel}) with a {summary.Length:N0}-char summary…");
         var ai = await new ClaudeInsightsClient(engine.Settings.ClaudeCliPath)
@@ -50,7 +50,7 @@ if (args.Contains("--insights") || args.Contains("--insights-ai"))
 
 if (args.Contains("--coach"))
 {
-    var coach = CoachEngine.Build(UsageProfile.Build(snapshot, engine.Cost), engine.Cost);
+    var coach = CoachEngine.Build(engine.Profile(snapshot), engine.Cost);
     Console.WriteLine();
     Console.WriteLine("Coach:");
     foreach (var (headline, guidance) in new (string?, string?)[]

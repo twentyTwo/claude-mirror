@@ -66,7 +66,7 @@ public partial class MainViewModel
     private void UpdateRuleInsights()
     {
         if (_lastSnapshot is null) return;
-        var profile = UsageProfile.Build(_lastSnapshot, _engine.Cost);
+        var profile = _engine.Profile(_lastSnapshot);
         RuleInsights = InsightsEngine.Analyze(profile, _engine.Cost, _engine.Settings.Plan).Select(ToRow).ToList();
         BuildInsightCharts(profile);
         BuildCoach(profile);
@@ -85,7 +85,7 @@ public partial class MainViewModel
             var plan = _engine.Settings.Plan;
             var prompt = await Task.Run(() =>
             {
-                var profile = UsageProfile.Build(snapshot, _engine.Cost);
+                var profile = _engine.Profile(snapshot);
                 var rules = InsightsEngine.Analyze(profile, _engine.Cost, plan);
                 return ClaudeInsightsClient.BuildPrompt(ClaudeInsightsClient.BuildUsageSummary(profile, _engine.Cost, plan, rules));
             }, ct);
