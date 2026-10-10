@@ -242,7 +242,7 @@ public static class InsightsEngine
         var blocks = p.FiveHourBlocks;
         if (blocks.Count < 2) return;
 
-        var evidence = new List<string> { $"{blocks.Count} five-hour windows opened in the last 7 days ({blocks.Sum(b => b.Turns):N0} turns)" };
+        var evidence = new List<string> { $"{blocks.Count} five-hour windows opened in the last 30 days ({blocks.Sum(b => b.Turns):N0} turns)" };
         var estimates = blocks.Where(b => b.EstimatedPercent is not null).Select(b => b.EstimatedPercent!.Value).OrderBy(x => x).ToList();
         double? median = estimates.Count > 0 ? estimates[estimates.Count / 2] : null;
         var hits = blocks.Where(b => b.EstimatedPercent >= 90).ToList();
@@ -263,7 +263,7 @@ public static class InsightsEngine
 
         if (hits.Count > 0)
         {
-            list.Add(new Insight("Utilization", $"You hit the 5-hour limit in {hits.Count} of {blocks.Count} windows in the last 7 days",
+            list.Add(new Insight("Utilization", $"You hit the 5-hour limit in {hits.Count} of {blocks.Count} windows in the last 30 days",
                 "Hitting the session limit mid-work means waiting for a reset during your productive hours.",
                 hits.Count >= 3 ? InsightImpact.High : InsightImpact.Medium)
             {
@@ -298,8 +298,8 @@ public static class InsightsEngine
                 actions.Add("You have room in most windows: run a second session in parallel during busy stretches.");
             actions.Add("If a window gets close to the limit, switch to Sonnet for the rest of it (/model sonnet).");
             list.Add(new Insight("Utilization", median is { } md
-                    ? $"{blocks.Count} five-hour windows in the last 7 days, typically ~{md:0}% used"
-                    : $"{blocks.Count} five-hour windows in the last 7 days",
+                    ? $"{blocks.Count} five-hour windows in the last 30 days, typically ~{md:0}% used"
+                    : $"{blocks.Count} five-hour windows in the last 30 days",
                 "How you use the 5-hour session windows across your work stretches.",
                 align is not null && p.AvgStretchHours >= 5 ? InsightImpact.Low : InsightImpact.Info)
             {

@@ -108,7 +108,7 @@
                                             Series="{x:Bind Vm.WeekdaySeries, Mode=OneWay}"
                                             XAxes="{x:Bind Vm.WeekdayXAxes, Mode=OneWay}"
                                             YAxes="{x:Bind Vm.WeekdayYAxes, Mode=OneWay}" />
-                        <TextBlock Text="▲ busiest · ▼ quietest · last 4 weeks" Style="{StaticResource MetricDetail}" />
+                        <TextBlock Text="▲ busiest · ▼ quietest · last 30 days" Style="{StaticResource MetricDetail}" />
                     </StackPanel>
                 </Border>
                 <Border Style="{StaticResource CardPanel}" Grid.Column="1">
@@ -166,12 +166,12 @@
                 <Border Style="{StaticResource CardPanel}" Grid.Row="1" Grid.ColumnSpan="2">
                     <StackPanel Spacing="8">
                         <TextBlock Text="{x:Bind Vm.WindowsTitle, Mode=OneWay}" Style="{StaticResource HeaderRowText}" />
-                        <lvc:CartesianChart Height="{x:Bind Vm.WindowsChartHeight, Mode=OneWay}" Visibility="{x:Bind Vm.HasWindowsChart, Mode=OneWay}"
+                        <lvc:CartesianChart Height="260" Visibility="{x:Bind Vm.HasWindowsChart, Mode=OneWay}"
                                             Series="{x:Bind Vm.WindowsSeries, Mode=OneWay}"
                                             XAxes="{x:Bind Vm.WindowsXAxes, Mode=OneWay}"
                                             YAxes="{x:Bind Vm.WindowsYAxes, Mode=OneWay}"
                                             Sections="{x:Bind Vm.WindowsSections, Mode=OneWay}"
-                                            LegendPosition="{x:Bind Vm.WindowsLegend, Mode=OneWay}" TooltipPosition="Hidden" />
+                                            LegendPosition="{x:Bind Vm.WindowsLegend, Mode=OneWay}" />
                     </StackPanel>
                 </Border>
             </Grid>

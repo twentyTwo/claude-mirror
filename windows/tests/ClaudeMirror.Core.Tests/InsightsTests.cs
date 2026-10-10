@@ -335,7 +335,7 @@ public class ClaudeInsightsClientTests
         Assert.Equal("Max 5x", root.GetProperty("plan").GetString());
         Assert.Equal(2, root.GetProperty("last30Days").GetProperty("turns").GetInt32());
         Assert.Equal(24, root.GetProperty("rhythm").GetProperty("turnsByLocalHour").GetArrayLength());
-        Assert.Equal(1, root.GetProperty("fiveHourWindowsLast7Days").GetArrayLength());
+        Assert.Equal(1, root.GetProperty("fiveHourWindowsLast30Days").GetArrayLength());
         Assert.Equal(2, root.GetProperty("models").GetArrayLength());
         Assert.Equal("app", root.GetProperty("projects")[0].GetProperty("name").GetString());
         Assert.Equal("Rule title", root.GetProperty("ruleFindings")[0].GetString());

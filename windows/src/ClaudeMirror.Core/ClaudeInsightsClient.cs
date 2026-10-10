@@ -319,7 +319,7 @@ public sealed class ClaudeInsightsClient
                 usd = Math.Round(w.CostUsd, 2),
                 estPercent = R(w.EstimatedPercent),
             }).ToList(),
-            fiveHourWindowsLast7Days = p.FiveHourBlocks.Select(b => new
+            fiveHourWindowsLast30Days = p.FiveHourBlocks.Select(b => new
             {
                 start = D(b.Start),
                 turns = b.Turns,

@@ -57,7 +57,7 @@ public sealed class UsageProfile
     public required IReadOnlyList<WeekEstimate> Weeks { get; init; }
     /// <summary>API-price dollars per percent of the weekly limit, calibrated on the current week (null without enough data).</summary>
     public double? WeeklyCostPerPercent { get; init; }
-    /// <summary>5-hour windows opened in the last 7 days, oldest first.</summary>
+    /// <summary>5-hour windows opened in the last 30 days, oldest first.</summary>
     public required IReadOnlyList<WindowBlock> FiveHourBlocks { get; init; }
     public bool FiveHourCalibrated { get; init; }
 
@@ -207,7 +207,7 @@ public sealed class UsageProfile
         DateTimeOffset? start = null;
         int turns = 0;
         double sum = 0;
-        foreach (var r in all.Where(r => r.Timestamp >= now - Week))
+        foreach (var r in all.Where(r => r.Timestamp >= now.AddDays(-LookbackDays)))
         {
             if (start is null || r.Timestamp >= start.Value + FiveHours)
             {

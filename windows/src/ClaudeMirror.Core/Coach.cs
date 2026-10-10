@@ -39,7 +39,6 @@ public static class CoachEngine
 {
     /// <summary>Context size at which a fresh session usually pays off (well before the 150K "heavy" line).</summary>
     public const long FreshContextTokens = 100_000;
-    private const int WeekdayLookbackDays = 28;
     /// <summary>An hour with at most this share of turns counts as quiet.</summary>
     private const double QuietHourShare = 0.01;
     private static readonly string[] Weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -127,7 +126,7 @@ public static class CoachEngine
 
     public static WeekdayPattern? WeekdayRhythm(UsageProfile p, Func<UsageRecord, double> cost)
     {
-        var from = p.AsOf.AddDays(-WeekdayLookbackDays);
+        var from = p.AsOf.AddDays(-UsageProfile.LookbackDays);
         var records = p.Recent.Where(r => r.Timestamp >= from).ToList();
         if (records.Count == 0) return null;
         var firstDay = records[0].Timestamp.ToLocalTime().Date;
@@ -143,12 +142,12 @@ public static class CoachEngine
         var total = costs.Sum();
         if (total <= 0) return null;
 
+        // Shares compare average days, so a weekday that occurred five times in the span doesn't outweigh one that occurred four.
+        var averages = Enumerable.Range(0, 7).Select(i => occurrences[i] > 0 ? costs[i] / occurrences[i] : 0).ToArray();
         var k = p.WeeklyCostPerPercent;
-        var days = Enumerable.Range(0, 7).Select(i =>
-        {
-            var avg = occurrences[i] > 0 ? costs[i] / occurrences[i] : 0;
-            return new WeekdayUsage(Weekdays[i], avg, k is { } kk && kk > 0 ? avg / kk : null, costs[i] / total);
-        }).ToList();
+        var days = Enumerable.Range(0, 7)
+            .Select(i => new WeekdayUsage(Weekdays[i], averages[i], k is { } kk && kk > 0 ? averages[i] / kk : null, averages[i] / averages.Sum()))
+            .ToList();
 
         var heaviest = Enumerable.Range(0, 7).MaxBy(i => days[i].AvgCostUsd);
         var lightest = Enumerable.Range(0, 7).MinBy(i => days[i].AvgCostUsd);

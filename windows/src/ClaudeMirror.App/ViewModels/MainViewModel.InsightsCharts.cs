@@ -60,7 +60,6 @@ public partial class MainViewModel
     [ObservableProperty] public partial ICartesianAxis[] WindowsXAxes { get; private set; } = [];
     [ObservableProperty] public partial ICartesianAxis[] WindowsYAxes { get; private set; } = [];
     [ObservableProperty] public partial IEnumerable<IChartElement> WindowsSections { get; private set; } = [];
-    [ObservableProperty] public partial double WindowsChartHeight { get; private set; } = 230;
     /// <summary>A single series is named by the title; only the near-limit split needs a legend.</summary>
     [ObservableProperty] public partial LiveChartsCore.Measure.LegendPosition WindowsLegend { get; private set; } = LiveChartsCore.Measure.LegendPosition.Hidden;
 
@@ -141,9 +140,8 @@ public partial class MainViewModel
     }
 
     /// <summary>
-    /// 5-hour windows as a timeline of horizontal bars, newest on top (rows are drawn bottom-up, so the
-    /// oldest-first list lands right). Each row label carries the window's use, so no tooltip is needed;
-    /// near-limit windows are orange.
+    /// 5-hour windows of the last 30 days as columns, oldest first. The axis names the day; the tooltip
+    /// carries the window's start and use. Near-limit windows are orange.
     /// </summary>
     private void BuildWindowsChart(UsageProfile p)
     {
@@ -151,42 +149,36 @@ public partial class MainViewModel
         HasWindowsChart = blocks.Count > 0;
         if (!HasWindowsChart) return;
 
-        string When(WindowBlock b) => b.Start.ToLocalTime().ToString("ddd HH:mm", CultureInfo.InvariantCulture);
-        string[] labels;
+        string When(int i) => blocks[i].Start.ToLocalTime().ToString("ddd MMM d, HH:mm", CultureInfo.InvariantCulture);
         if (p.FiveHourCalibrated)
         {
-            var values = blocks.Select(b => b.EstimatedPercent!.Value).ToArray();
-            WindowsTitle = "5-hour windows · last 7 days · estimated % of the 5-hour limit";
-            labels = blocks.Select(b => $"{When(b)} · {b.EstimatedPercent:0}%").ToArray();
+            var values = blocks.Select(b => Math.Round(b.EstimatedPercent!.Value, 1)).ToArray();
+            string Tip(int i) => $"{When(i)} · {values[i]:0}% of the 5-hour limit";
+            WindowsTitle = $"5-hour windows · last {UsageProfile.LookbackDays} days · estimated % of the 5-hour limit";
             WindowsSeries = values.Any(v => v >= 90)
-                ? [Timeline("Under 90%", values, v => v < 90, Colors.Blue), Timeline("90%+ (near limit)", values, v => v >= 90, Colors.Orange)]
-                : [Timeline("Usage", values, _ => true, Colors.Blue)];
-            var max = Math.Max(110, Math.Ceiling((values.Max() + 10) / 10) * 10);
-            WindowsXAxes = [new Axis
-            {
-                MinLimit = 0, MaxLimit = max, MinStep = 25, ForceStepToMin = true, Labeler = v => $"{v:0}%", TextSize = 11,
-                LabelsPaint = Paint(Colors.Text), SeparatorsPaint = Paint(Colors.Grid, 1),
-            }];
-            WindowsSections = [TargetLine(100, "5-hour limit")];
+                ? [Windows("Under 90%", values, v => v < 90, Colors.Blue, Tip), Windows("90%+ (near limit)", values, v => v >= 90, Colors.Orange, Tip)]
+                : [Windows("Usage", values, _ => true, Colors.Blue, Tip)];
+            WindowsYAxes = [PercentAxis(110)];
+            WindowsSections = [LimitLine(100, "5-hour limit")];
         }
         else
         {
-            WindowsTitle = "5-hour windows · last 7 days · API-price estimate";
-            labels = blocks.Select(b => $"{When(b)} · {Formatting.CompactUsd(b.CostUsd)}").ToArray();
-            WindowsSeries = [Timeline("Usage", blocks.Select(b => b.CostUsd).ToArray(), _ => true, Colors.Blue)];
-            WindowsXAxes = [new Axis
+            var values = blocks.Select(b => b.CostUsd).ToArray();
+            WindowsTitle = $"5-hour windows · last {UsageProfile.LookbackDays} days · API-price estimate";
+            WindowsSeries = [Windows("Usage", values, _ => true, Colors.Blue, i => $"{When(i)} · {Formatting.CompactUsd(values[i])}")];
+            WindowsYAxes = [new Axis
             {
                 MinLimit = 0, Labeler = v => $"${v:N0}", TextSize = 11,
                 LabelsPaint = Paint(Colors.Text), SeparatorsPaint = Paint(Colors.Grid, 1),
             }];
             WindowsSections = [];
         }
-        WindowsYAxes = [new Axis
+        // One label per window, all naming its day: the axis thins them out to fit.
+        WindowsXAxes = [new Axis
         {
-            Labels = labels, TextSize = 11, LabelsPaint = Paint(Colors.Text),
-            MinStep = 1, ForceStepToMin = true, ShowSeparatorLines = false,
+            Labels = blocks.Select(b => b.Start.ToLocalTime().ToString("MMM d", CultureInfo.InvariantCulture)).ToArray(),
+            TextSize = 11, LabelsPaint = Paint(Colors.Text), ShowSeparatorLines = false,
         }];
-        WindowsChartHeight = 70 + blocks.Count * 24;
         WindowsLegend = WindowsSeries.Length > 1 ? LiveChartsCore.Measure.LegendPosition.Top : LiveChartsCore.Measure.LegendPosition.Hidden;
     }
 
@@ -239,15 +231,16 @@ public partial class MainViewModel
             : $"{pt.Coordinate.PrimaryValue:0.#}{(unit is null ? "" : " " + unit)}",
     };
 
-    /// <summary>One horizontal bar per item; items failing the filter are left empty so two series can share the rows.</summary>
-    private static StackedRowSeries<double> Timeline(string name, double[] values, Func<double, bool> include, SKColor color) => new()
+    /// <summary>One column per window; windows failing the filter are left empty so two series can share the axis.</summary>
+    private static StackedColumnSeries<double> Windows(string name, double[] values, Func<double, bool> include, SKColor color, Func<int, string> tip) => new()
     {
         Name = name,
         Values = values.Select(v => include(v) ? v : 0).ToArray(),
         Fill = new SolidColorPaint(color),
-        Rx = 3,
-        Ry = 3,
-        MaxBarWidth = 14,
+        Rx = 2,
+        Ry = 2,
+        MaxBarWidth = 16,
+        YToolTipLabelFormatter = pt => pt.Coordinate.PrimaryValue <= 0 ? "" : tip(pt.Index),
     };
 
     private static StackedRowSeries<double> Row(string name, double[] values, SKColor color) => new()
