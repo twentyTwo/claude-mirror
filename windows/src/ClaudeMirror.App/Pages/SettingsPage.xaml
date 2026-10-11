@@ -28,14 +28,32 @@
             <Border Style="{StaticResource CardPanel}">
                 <StackPanel Spacing="4">
                     <TextBlock Text="Color theme" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                    <TextBlock Text="Sets the accent color and the lead color in charts. Limit colors (green, amber, red) stay the same."
+                    <TextBlock Text="Each theme is an accent color (top) with a matching set of chart colors (bottom). Limit colors (green, amber, red) stay the same."
                                Style="{StaticResource MetricDetail}" />
-                    <GridView x:Name="ColorChoice" ItemsSource="{x:Bind ColorThemes}" SelectionMode="Single"
+                    <GridView x:Name="ColorChoice" SelectionMode="Single"
                               SelectionChanged="OnColorChanged" Margin="-4,8,0,-8" AutomationProperties.Name="Color theme">
                         <GridView.ItemTemplate>
+                            <!-- The whole combination: the accent band over the theme's three chart colors. -->
                             <DataTemplate x:DataType="local:ColorThemeOption">
-                                <StackPanel Width="96" Padding="8,12" Spacing="8">
-                                    <Ellipse Width="32" Height="32" Fill="{x:Bind Swatch}" />
+                                <StackPanel Width="128" Padding="6,8" Spacing="6" ToolTipService.ToolTip="{x:Bind Label}">
+                                    <Border CornerRadius="6" BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" Padding="4">
+                                        <Grid RowSpacing="2" ColumnSpacing="2">
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="20" />
+                                                <RowDefinition Height="24" />
+                                            </Grid.RowDefinitions>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border Grid.ColumnSpan="3" CornerRadius="3" Background="{x:Bind Accent}" />
+                                            <Border Grid.Row="1" CornerRadius="3" Background="{x:Bind Chart1}" />
+                                            <Border Grid.Row="1" Grid.Column="1" CornerRadius="3" Background="{x:Bind Chart2}" />
+                                            <Border Grid.Row="1" Grid.Column="2" CornerRadius="3" Background="{x:Bind Chart3}" />
+                                        </Grid>
+                                    </Border>
                                     <TextBlock Text="{x:Bind Name}" Style="{StaticResource CaptionTextBlockStyle}"
                                                HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
                                 </StackPanel>

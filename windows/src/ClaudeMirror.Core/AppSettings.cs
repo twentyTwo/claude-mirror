@@ -7,9 +7,9 @@ namespace ClaudeMirror.Core;
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum AppThemePreference { System = 0, Light = 1, Dark = 2 }
 
-/// <summary>Accent and lead chart color; Default follows the Windows accent.</summary>
+/// <summary>An accent plus a matched set of chart colors; Default uses the Windows accent.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter))]
-public enum AppColorTheme { Default = 0, Orange, Blue, Teal, Violet, Rose }
+public enum AppColorTheme { Default = 0, Claude, Ocean, Forest, Twilight, Rose }
 
 /// <summary>User settings persisted as JSON. Token budgets of 0 disable the corresponding limit indicator.</summary>
 public sealed class AppSettings

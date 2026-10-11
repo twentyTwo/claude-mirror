@@ -10,11 +10,11 @@ public class AppSettingsTests
         var path = Path.Combine(Path.GetTempPath(), $"claude-mirror-settings-{Guid.NewGuid():N}.json");
         try
         {
-            new AppSettings { Theme = AppThemePreference.Dark, ColorTheme = AppColorTheme.Violet }.Save(path);
+            new AppSettings { Theme = AppThemePreference.Dark, ColorTheme = AppColorTheme.Twilight }.Save(path);
             var loaded = AppSettings.Load(path);
 
             Assert.Equal(AppThemePreference.Dark, loaded.Theme);
-            Assert.Equal(AppColorTheme.Violet, loaded.ColorTheme);
+            Assert.Equal(AppColorTheme.Twilight, loaded.ColorTheme);
         }
         finally
         {

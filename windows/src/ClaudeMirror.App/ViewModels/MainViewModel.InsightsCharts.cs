@@ -19,33 +19,17 @@ namespace ClaudeMirror.App.ViewModels;
 /// </summary>
 public sealed record ChartPalette(SKColor Blue, SKColor Orange, SKColor Aqua, SKColor Muted, SKColor Text, SKColor Grid, SKColor Surface, SKColor[] Categorical)
 {
-    /// <summary>The color theme's hue: single-series charts and the first categorical slot.</summary>
-    public SKColor Lead { get; init; } = Blue;
-    /// <summary>The series set against <see cref="Lead"/> (over, near limit); blue when the lead itself is warm.</summary>
-    public SKColor Second { get; init; } = Orange;
+    /// <summary>The color theme's first chart color: single-series charts.</summary>
+    public SKColor Lead => Categorical[0];
+    /// <summary>The theme's second chart color, the series set against <see cref="Lead"/> (over, near limit).</summary>
+    public SKColor Second => Categorical[1];
 
+    /// <summary>The reference colors reordered by the color theme; <see cref="ColorThemeDefinition.ChartSlots"/> holds the order.</summary>
     public static ChartPalette ForTheme(bool dark, AppColorTheme color = AppColorTheme.Default)
     {
         var palette = Reference(dark);
-        var slot = color switch
-        {
-            AppColorTheme.Orange => 1,
-            AppColorTheme.Teal => 2,
-            AppColorTheme.Rose => 4,
-            AppColorTheme.Violet => 6,
-            _ => 0,
-        };
-        if (slot == 0) return palette;
-
-        // The theme's hue trades places with blue; the other slots keep their order.
-        SKColor[] categorical = [.. palette.Categorical];
-        (categorical[0], categorical[slot]) = (categorical[slot], categorical[0]);
-        return palette with
-        {
-            Lead = categorical[0],
-            Second = slot is 1 or 4 ? palette.Blue : palette.Orange,
-            Categorical = categorical,
-        };
+        var slots = Services.AppColorThemes.Get(color).ChartSlots;
+        return palette with { Categorical = [.. slots.Select(i => palette.Categorical[i])] };
     }
 
     private static ChartPalette Reference(bool dark) => dark
