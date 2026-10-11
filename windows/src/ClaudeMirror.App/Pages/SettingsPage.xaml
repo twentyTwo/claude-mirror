@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Page
+    x:Class="ClaudeMirror.App.Pages.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:local="using:ClaudeMirror.App.Pages"
+    mc:Ignorable="d">
+
+    <ScrollViewer Padding="24,16">
+        <StackPanel Spacing="12" MaxWidth="720" HorizontalAlignment="Left">
+            <TextBlock Text="Settings" Style="{StaticResource TitleTextBlockStyle}" Margin="0,0,0,4" />
+
+            <Border Style="{StaticResource CardPanel}">
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Appearance" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <TextBlock Text="Light or dark, or follow Windows." Style="{StaticResource MetricDetail}" />
+                    <RadioButtons x:Name="ThemeChoice" SelectionChanged="OnThemeChanged" Margin="0,4,0,0"
+                                  AutomationProperties.Name="Appearance">
+                        <RadioButton Content="Use Windows setting" Tag="System" />
+                        <RadioButton Content="Light" Tag="Light" />
+                        <RadioButton Content="Dark" Tag="Dark" />
+                    </RadioButtons>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource CardPanel}">
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Color theme" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <TextBlock Text="Each theme is an accent color (top) with a matching set of chart colors (bottom). Limit colors (green, amber, red) stay the same."
+                               Style="{StaticResource MetricDetail}" />
+                    <GridView x:Name="ColorChoice" SelectionMode="Single"
+                              SelectionChanged="OnColorChanged" Margin="-4,8,0,-8" AutomationProperties.Name="Color theme">
+                        <GridView.ItemTemplate>
+                            <!-- The whole combination: the accent band over the theme's three chart colors. -->
+                            <DataTemplate x:DataType="local:ColorThemeOption">
+                                <StackPanel Width="128" Padding="6,8" Spacing="6" ToolTipService.ToolTip="{x:Bind Label}">
+                                    <Border CornerRadius="6" BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" Padding="4">
+                                        <Grid RowSpacing="2" ColumnSpacing="2">
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="20" />
+                                                <RowDefinition Height="24" />
+                                            </Grid.RowDefinitions>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border Grid.ColumnSpan="3" CornerRadius="3" Background="{x:Bind Accent}" />
+                                            <Border Grid.Row="1" CornerRadius="3" Background="{x:Bind Chart1}" />
+                                            <Border Grid.Row="1" Grid.Column="1" CornerRadius="3" Background="{x:Bind Chart2}" />
+                                            <Border Grid.Row="1" Grid.Column="2" CornerRadius="3" Background="{x:Bind Chart3}" />
+                                        </Grid>
+                                    </Border>
+                                    <TextBlock Text="{x:Bind Name}" Style="{StaticResource CaptionTextBlockStyle}"
+                                               HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </GridView.ItemTemplate>
+                    </GridView>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

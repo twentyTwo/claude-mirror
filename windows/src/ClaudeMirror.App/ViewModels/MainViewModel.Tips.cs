@@ -85,10 +85,10 @@ public partial class MainViewModel
         Series = [new LineSeries<double>
         {
             Values = c.Values.ToArray(),
-            Stroke = Paint(Colors.Blue, 2),
-            Fill = new SolidColorPaint(Colors.Blue.WithAlpha(0x30)),
+            Stroke = Paint(Colors.Lead, 2),
+            Fill = new SolidColorPaint(Colors.Lead.WithAlpha(0x30)),
             GeometrySize = 8,
-            GeometryStroke = Paint(Colors.Blue, 2),
+            GeometryStroke = Paint(Colors.Lead, 2),
             GeometryFill = Paint(Colors.Surface),
             LineSmoothness = 0.35,
             YToolTipLabelFormatter = pt => format(pt.Coordinate.PrimaryValue),
@@ -113,7 +113,7 @@ public partial class MainViewModel
         };
         return row with
         {
-            Series = [Part(false, Colors.Blue), Part(true, Colors.Orange)],
+            Series = [Part(false, Colors.Lead), Part(true, Colors.Second)],
             XAxes = [CategoryAxis(Short(c.Labels))],
             YAxes = [ValueAxis(c, format)],
             Sections = c.Target is { } t ? [LimitLine(t, "target " + format(t))] : [],
@@ -138,7 +138,7 @@ public partial class MainViewModel
         var top = Math.Max(max, c.Target ?? 0);
         return row with
         {
-            Series = [Part(false, Colors.Blue), Part(true, Colors.Orange)],
+            Series = [Part(false, Colors.Lead), Part(true, Colors.Second)],
             XAxes = [new Axis
             {
                 MinLimit = 0, MaxLimit = top > 0 ? top * 1.1 : null, MinStep = NiceStep(top * 1.1 / 3), ForceStepToMin = true,
@@ -189,7 +189,7 @@ public partial class MainViewModel
             Series = [new RowSeries<double>
             {
                 Values = [value],
-                Fill = new SolidColorPaint(over ? Colors.Orange : Colors.Blue),
+                Fill = new SolidColorPaint(over ? Colors.Second : Colors.Lead),
                 Rx = 4,
                 Ry = 4,
                 MaxBarWidth = 18,

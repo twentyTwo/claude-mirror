@@ -35,16 +35,6 @@
                         </StackPanel>
                     </Button>
                     <TextBlock x:Name="AsOfText" VerticalAlignment="Center" Opacity="0.6" FontSize="12" />
-                    <Button x:Name="ThemeButton" ToolTipService.ToolTip="Theme" AutomationProperties.Name="Theme">
-                        <FontIcon Glyph="&#xE790;" FontSize="14" />
-                        <Button.Flyout>
-                            <MenuFlyout Placement="BottomEdgeAlignedRight">
-                                <RadioMenuFlyoutItem x:Name="ThemeSystemItem" Text="Use Windows setting" GroupName="Theme" Tag="System" Click="OnThemeClick" />
-                                <RadioMenuFlyoutItem x:Name="ThemeLightItem" Text="Light" GroupName="Theme" Tag="Light" Click="OnThemeClick" />
-                                <RadioMenuFlyoutItem x:Name="ThemeDarkItem" Text="Dark" GroupName="Theme" Tag="Dark" Click="OnThemeClick" />
-                            </MenuFlyout>
-                        </Button.Flyout>
-                    </Button>
                 </StackPanel>
             </TitleBar.Content>
         </TitleBar>
@@ -83,6 +73,13 @@
                     </NavigationViewItem.InfoBadge>
                 </NavigationViewItem>
             </NavigationView.MenuItems>
+            <NavigationView.FooterMenuItems>
+                <NavigationViewItem Content="Settings" Tag="settings">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE713;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+            </NavigationView.FooterMenuItems>
             <Frame x:Name="ContentFrame" />
         </NavigationView>
     </Grid>

@@ -19,7 +19,20 @@ namespace ClaudeMirror.App.ViewModels;
 /// </summary>
 public sealed record ChartPalette(SKColor Blue, SKColor Orange, SKColor Aqua, SKColor Muted, SKColor Text, SKColor Grid, SKColor Surface, SKColor[] Categorical)
 {
-    public static ChartPalette ForTheme(bool dark) => dark
+    /// <summary>The color theme's first chart color: single-series charts.</summary>
+    public SKColor Lead => Categorical[0];
+    /// <summary>The theme's second chart color, the series set against <see cref="Lead"/> (over, near limit).</summary>
+    public SKColor Second => Categorical[1];
+
+    /// <summary>The reference colors reordered by the color theme; <see cref="ColorThemeDefinition.ChartSlots"/> holds the order.</summary>
+    public static ChartPalette ForTheme(bool dark, AppColorTheme color = AppColorTheme.Default)
+    {
+        var palette = Reference(dark);
+        var slots = Services.AppColorThemes.Get(color).ChartSlots;
+        return palette with { Categorical = [.. slots.Select(i => palette.Categorical[i])] };
+    }
+
+    private static ChartPalette Reference(bool dark) => dark
         ? new(new(0x39, 0x87, 0xE5), new(0xD9, 0x59, 0x26), new(0x19, 0x9E, 0x70), new(0x6B, 0x6A, 0x66),
               new(0xC3, 0xC2, 0xB7), new(0x3A, 0x3A, 0x37), new(0x2B, 0x2B, 0x2B),
               [new(0x39, 0x87, 0xE5), new(0xD9, 0x59, 0x26), new(0x19, 0x9E, 0x70), new(0xC9, 0x85, 0x00),
@@ -131,8 +144,8 @@ public partial class MainViewModel
 
         WeeklySeries =
         [
-            Stacked("Used", used, Colors.Blue, "% of weekly limit"),
-            Stacked("Projected by reset", rest, Colors.Blue.WithAlpha(0x55), "% more at current pace"),
+            Stacked("Used", used, Colors.Lead, "% of weekly limit"),
+            Stacked("Projected by reset", rest, Colors.Lead.WithAlpha(0x55), "% more at current pace"),
         ];
         WeeklyXAxes = [CategoryAxis(labels)];
         WeeklyYAxes = [PercentAxis(Math.Max(110, Math.Ceiling((used.Zip(rest, (a, b) => a + b).Max() + 10) / 10) * 10))];
@@ -156,8 +169,8 @@ public partial class MainViewModel
             string Tip(int i) => $"{When(i)} · {values[i]:0}% of the 5-hour limit";
             WindowsTitle = $"5-hour windows · last {UsageProfile.LookbackDays} days · estimated % of the 5-hour limit";
             WindowsSeries = values.Any(v => v >= 90)
-                ? [Windows("Under 90%", values, v => v < 90, Colors.Blue, Tip), Windows("90%+ (near limit)", values, v => v >= 90, Colors.Orange, Tip)]
-                : [Windows("Usage", values, _ => true, Colors.Blue, Tip)];
+                ? [Windows("Under 90%", values, v => v < 90, Colors.Lead, Tip), Windows("90%+ (near limit)", values, v => v >= 90, Colors.Second, Tip)]
+                : [Windows("Usage", values, _ => true, Colors.Lead, Tip)];
             WindowsYAxes = [PercentAxis(110)];
             WindowsSections = [LimitLine(100, "5-hour limit")];
         }
@@ -165,7 +178,7 @@ public partial class MainViewModel
         {
             var values = blocks.Select(b => b.CostUsd).ToArray();
             WindowsTitle = $"5-hour windows · last {UsageProfile.LookbackDays} days · API-price estimate";
-            WindowsSeries = [Windows("Usage", values, _ => true, Colors.Blue, i => $"{When(i)} · {Formatting.CompactUsd(values[i])}")];
+            WindowsSeries = [Windows("Usage", values, _ => true, Colors.Lead, i => $"{When(i)} · {Formatting.CompactUsd(values[i])}")];
             WindowsYAxes = [new Axis
             {
                 MinLimit = 0, Labeler = v => $"${v:N0}", TextSize = 11,
@@ -190,9 +203,9 @@ public partial class MainViewModel
 
         ProjectsSeries =
         [
-            Row("Opus", Part(x => x.OpusShare), Colors.Blue),
-            Row("Sonnet", Part(x => x.SonnetShare), Colors.Orange),
-            Row("Other", Part(x => Math.Max(0, 1 - x.OpusShare - x.SonnetShare)), Colors.Aqua),
+            Row("Opus", Part(x => x.OpusShare), Colors.Categorical[0]),
+            Row("Sonnet", Part(x => x.SonnetShare), Colors.Categorical[1]),
+            Row("Other", Part(x => Math.Max(0, 1 - x.OpusShare - x.SonnetShare)), Colors.Categorical[2]),
         ];
         ProjectsXAxes = [new Axis { MinLimit = 0, Labeler = v => $"{v:0}%", TextSize = 11, LabelsPaint = Paint(Colors.Text), SeparatorsPaint = Paint(Colors.Grid, 1) }];
         ProjectsYAxes = [new Axis
@@ -210,7 +223,7 @@ public partial class MainViewModel
         ContextSeries =
         [
             Stacked("Under 150K", buckets.Select(b => b.MinTokens < UsageProfile.LargeContextTokens ? Share(b) : 0).ToArray(), Colors.Muted, "% of usage"),
-            Stacked("150K+ context", buckets.Select(b => b.MinTokens >= UsageProfile.LargeContextTokens ? Share(b) : 0).ToArray(), Colors.Orange, "% of usage"),
+            Stacked("150K+ context", buckets.Select(b => b.MinTokens >= UsageProfile.LargeContextTokens ? Share(b) : 0).ToArray(), Colors.Second, "% of usage"),
         ];
         ContextXAxes = [CategoryAxis(buckets.Select(b => b.Label).ToArray())];
         ContextYAxes = [PercentAxis(null)];

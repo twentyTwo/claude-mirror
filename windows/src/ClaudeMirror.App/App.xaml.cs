@@ -21,12 +21,14 @@ public partial class App : Application
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         // Settle the theme before anything builds charts or badges; the window keeps it in sync afterwards.
-        AppTheme.Apply(AppSettings.Load().Theme switch
+        var settings = AppSettings.Load();
+        AppTheme.ApplyAccent(settings.ColorTheme);
+        AppTheme.Apply(settings.Theme switch
         {
             AppThemePreference.Dark => true,
             AppThemePreference.Light => false,
             _ => RequestedTheme == ApplicationTheme.Dark,
-        });
+        }, settings.ColorTheme);
 
         Vm = new MainViewModel(DispatcherQueue.GetForCurrentThread());
         MainWindow = new MainWindow();
