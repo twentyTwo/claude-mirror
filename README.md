@@ -155,6 +155,25 @@ credentials are ever sent anywhere else.
   `haiku` / `opus`) — set from the AI Insights page.
 - `ClaudeCliPath` — path to the `claude` executable when it isn't on `PATH`.
 
+## Free and Pro
+
+The app is free. A one-time **Pro** license, sold through
+[Lemon Squeezy](https://www.lemonsqueezy.com) (merchant of record: it handles tax and
+pays out), unlocks the Insights page, personalized tips (Analyze with Claude, and the
+CLI's `--insights-ai`) and color themes. On the free version those pages show as a faded
+preview with a Buy / activate card on top.
+
+- Activation: Settings → License. The key is activated once online
+  (`ClaudeMirror.Core/License*.cs`, Lemon Squeezy's public License API), re-checked
+  weekly, and keeps working for 30 days offline. It is stored DPAPI-encrypted in
+  `%LOCALAPPDATA%\ClaudeMirror\license.json`.
+- Before release, set `License.StoreId`, `License.ProductId` and `License.CheckoutUrl`
+  in [License.cs](windows/src/ClaudeMirror.Core/License.cs). With `StoreId = 0` every
+  key is refused.
+- The website is in [site/](site/) (static HTML, no build). It deploys to GitHub Pages
+  on pushes to `main` via `.github/workflows/pages.yml`. Fill in the price, checkout link,
+  seller name and support email marked `TODO` / `[SELLER NAME]` / `[SUPPORT EMAIL]`.
+
 ## Repo layout
 
 ```
@@ -165,6 +184,7 @@ windows/
   src/ClaudeMirror.App/        # WinUI 3 app (taskbar window + taskbar progress overlay)
   tests/ClaudeMirror.Core.Tests/
   tools/ClaudeMirror.Cli/      # console summary
+site/                        # website: landing page, checkout, policies (GitHub Pages)
 macos/                       # parked skeleton — Swift package manifest + pricing table
 ```
 

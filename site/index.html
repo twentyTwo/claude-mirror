@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Claude Mirror</title>
+  <meta name="description" content="See your Claude Code usage on Windows: real 5-hour and weekly limits, tokens and cost per project, and a live indicator on the taskbar.">
+  <link rel="stylesheet" href="style.css">
+  <!-- Lemon Squeezy checkout overlay: links with class "lemonsqueezy-button" open in place. -->
+  <script src="https://app.lemonsqueezy.com/js/lemon.js" defer></script>
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <a class="brand" href="./">Claude Mirror</a>
+      <nav><a href="#pricing">Pricing</a><a href="#faq">FAQ</a></nav>
+    </header>
+
+    <section class="hero">
+      <h1>Know where your Claude Code limits stand, at a glance.</h1>
+      <p>Claude Mirror is a small Windows app that shows your real 5-hour and weekly rate limits,
+        token use per day, project and model, and estimated cost, with a green-to-red indicator
+        right on the taskbar.</p>
+      <div class="actions">
+        <a class="btn primary" href="https://github.com/twentyTwo/claude-lens/releases/latest">Download for Windows (free)</a>
+        <a class="btn" href="#pricing">Get Pro</a>
+      </div>
+      <p class="note">Windows 10 (1809+) or 11 · x64 and ARM64 · portable ZIP, no installer or admin rights.</p>
+    </section>
+
+    <!-- Add a screenshot of the app at img/dashboard.png (about 1600×1000) to show it here. -->
+    <figure class="shot" hidden>
+      <img src="img/dashboard.png" alt="Claude Mirror dashboard with limit gauges and daily usage chart" onload="this.parentElement.hidden = false">
+    </figure>
+
+    <section id="pricing">
+      <h2>Pricing</h2>
+      <div class="plans">
+        <div class="plan">
+          <h3>Free</h3>
+          <div class="price">$0</div>
+          <ul>
+            <li>Live 5-hour and weekly limits</li>
+            <li>Usage indicator on the taskbar</li>
+            <li>Dashboard and usage coach</li>
+            <li>Breakdown by project, session and model</li>
+            <li>Estimated cost at API prices</li>
+            <li>Command-line summary</li>
+          </ul>
+          <a class="btn" href="https://github.com/twentyTwo/claude-lens/releases/latest">Download</a>
+        </div>
+        <div class="plan pro">
+          <h3>Pro</h3>
+          <!-- TODO: set the price to match the Lemon Squeezy product. -->
+          <div class="price">$19 <small>one-time</small></div>
+          <ul>
+            <li>Everything in Free</li>
+            <li class="plus">Insights: KPI tiles, activity heat map, plan value and tips</li>
+            <li class="plus">Personalized tips: Claude reviews your week</li>
+            <li class="plus">Color themes</li>
+            <li class="plus">Use on up to 3 PCs</li>
+          </ul>
+          <!-- TODO: replace with the product's checkout link (Lemon Squeezy → Products → Share). -->
+          <a class="btn primary lemonsqueezy-button" href="https://claudemirror.lemonsqueezy.com/buy/REPLACE-WITH-VARIANT-ID?embed=1">Buy Pro</a>
+        </div>
+      </div>
+      <p class="note">Payments, tax and receipts are handled by Lemon Squeezy, our reseller. Prices may include VAT or sales tax for your country.</p>
+    </section>
+
+    <section id="faq" class="faq">
+      <h2>FAQ</h2>
+      <details>
+        <summary>How do I activate Pro?</summary>
+        <p>After you buy, Lemon Squeezy emails your license key. In Claude Mirror open Settings → License,
+          paste the key and press Activate. The full steps are on the <a href="thanks.html">activation page</a>.</p>
+      </details>
+      <details>
+        <summary>Does it need to be online?</summary>
+        <p>Only to activate. After that the app checks the license about once a week and keeps Pro
+          working for 30 days without a connection.</p>
+      </details>
+      <details>
+        <summary>Can I move my license to a new PC?</summary>
+        <p>Yes. A key works on up to 3 PCs. To free a slot, open Settings → License on the old PC and choose
+          “Deactivate on this PC”.</p>
+      </details>
+      <details>
+        <summary>What data does Claude Mirror read or send?</summary>
+        <p>It reads the usage logs Claude Code already keeps on your PC, and they stay there. It only goes online to fetch your
+          current limits from Anthropic (with the sign-in Claude Code already has) and to check your license.
+          See the <a href="privacy.html">privacy policy</a>.</p>
+      </details>
+      <details>
+        <summary>Can I get a refund?</summary>
+        <p>Yes, within 14 days of purchase. See the <a href="refund.html">refund policy</a>.</p>
+      </details>
+      <details>
+        <summary>Is this made by Anthropic?</summary>
+        <p>No. Claude Mirror is an independent app and is not affiliated with or endorsed by Anthropic.</p>
+      </details>
+    </section>
+
+    <footer>
+      <a href="terms.html">Terms</a><a href="privacy.html">Privacy</a><a href="refund.html">Refunds</a>
+      <a href="https://github.com/twentyTwo/claude-lens">GitHub</a>
+    </footer>
+  </div>
+</body>
+</html>
