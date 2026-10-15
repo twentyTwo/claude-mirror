@@ -9,8 +9,10 @@ public sealed class AnalysisEngine
     public string ClaudeDirectory { get; }
     public AppSettings Settings { get; }
     public CostEstimator Cost { get; }
+    /// <summary>This device's Pro license; Free when there is none.</summary>
+    public LicenseManager Licensing { get; }
 
-    public AnalysisEngine(AppSettings? settings = null, CalibrationStore? calibration = null)
+    public AnalysisEngine(AppSettings? settings = null, CalibrationStore? calibration = null, LicenseManager? licensing = null)
     {
         _calibration = calibration ?? new CalibrationStore(CalibrationStore.DefaultPath);
         Settings = settings ?? AppSettings.Load();
@@ -18,6 +20,7 @@ public sealed class AnalysisEngine
             ? TranscriptLoader.DefaultClaudeDirectory
             : Settings.ClaudeDirectoryOverride;
         Cost = CostEstimator.LoadWithOverride(Settings.PricingOverridePath);
+        Licensing = licensing ?? new LicenseManager();
     }
 
     public UsageSnapshot Analyze(DateTimeOffset? now = null)
