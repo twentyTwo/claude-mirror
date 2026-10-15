@@ -19,13 +19,14 @@ public sealed partial class MainWindow : Window
     private string? _dynamicIconKey;      // what it was rendered from
     private readonly Windows.UI.ViewManagement.UISettings _uiSettings = new();
     private bool _retheming;             // mid accent swap: ignore the theme flip it causes
+    private string _currentTag = "dashboard";
 
     public MainWindow()
     {
         InitializeComponent();
         _vm = App.Vm;
         _vm.PropertyChanged += OnVmPropertyChanged;
-        TipsStaleBadge.Visibility = _vm.AiTipsStale ? Visibility.Visible : Visibility.Collapsed;
+        SyncProBadges();
 
         _taskbarStrip = new TaskbarStripWindow();
 
@@ -41,7 +42,7 @@ public sealed partial class MainWindow : Window
         // Default mirrors the Windows accent, so it follows when the user changes that.
         _uiSettings.ColorValuesChanged += (_, _) => DispatcherQueue.TryEnqueue(() =>
         {
-            if (_vm.ColorTheme == AppColorTheme.Default) RefreshAccent();
+            if (_vm.EffectiveColorTheme == AppColorTheme.Default) RefreshAccent();
         });
         AppWindow.SetIcon("Assets/AppIcon.ico");
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1100, 720));
@@ -129,7 +130,18 @@ public sealed partial class MainWindow : Window
         }
         else if (e.PropertyName == nameof(MainViewModel.AiTipsStale))
         {
-            TipsStaleBadge.Visibility = _vm.AiTipsStale ? Visibility.Visible : Visibility.Collapsed;
+            SyncProBadges();
+        }
+        else if (e.PropertyName == nameof(MainViewModel.IsPro))
+        {
+            SyncProBadges();
+            // Pro brings back the saved color theme; losing it falls back to the default.
+            if (AppTheme.ColorTheme != _vm.EffectiveColorTheme)
+            {
+                RefreshAccent();
+                SyncTheme();
+            }
+            ApplyProLock();
         }
     }
 
@@ -137,7 +149,11 @@ public sealed partial class MainWindow : Window
 
     private void OnNavSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
-        if (args.SelectedItem is not NavigationViewItem item || item.Tag is not string tag) return;
+        if (args.SelectedItem is NavigationViewItem { Tag: string tag }) Navigate(tag);
+    }
+
+    private void Navigate(string tag)
+    {
         var page = tag switch
         {
             "breakdown" => typeof(BreakdownPage),
@@ -146,8 +162,39 @@ public sealed partial class MainWindow : Window
             "settings" => typeof(SettingsPage),
             _ => typeof(DashboardPage),
         };
+        _currentTag = tag;
         if (ContentFrame.CurrentSourcePageType != page)
-            ContentFrame.Navigate(page, null, args.IsSettingsSelected ? null : new Microsoft.UI.Xaml.Media.Animation.SuppressNavigationTransitionInfo());
+            ContentFrame.Navigate(page, null, new Microsoft.UI.Xaml.Media.Animation.SuppressNavigationTransitionInfo());
+    }
+
+    private void OnContentNavigated(object sender, Microsoft.UI.Xaml.Navigation.NavigationEventArgs e) => ApplyProLock();
+
+    /// <summary>
+    /// On the free version the Pro pages still render, faded under a wash as a preview;
+    /// the page itself is disabled and hidden from screen readers so only the overlay is usable.
+    /// </summary>
+    private void ApplyProLock()
+    {
+        var locked = !_vm.IsPro && _currentTag is "insights" or "tips";
+        ProLock.Visibility = locked ? Visibility.Visible : Visibility.Collapsed;
+        if (ContentFrame.Content is Control page)
+        {
+            page.IsEnabled = !locked;
+            page.Opacity = locked ? 0.45 : 1;
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(page,
+                locked ? Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw : Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Content);
+        }
+    }
+
+    public void ShowSettings() => Nav.SelectedItem = SettingsItem;
+
+    /// <summary>PRO tags on the locked pages, and the stale-tips dot only where the tips can be refreshed.</summary>
+    private void SyncProBadges()
+    {
+        var free = _vm.IsPro ? Visibility.Collapsed : Visibility.Visible;
+        InsightsProTag.Visibility = free;
+        TipsProTag.Visibility = free;
+        TipsStaleBadge.Visibility = _vm.IsPro && _vm.AiTipsStale ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private async void OnRefreshClick(object sender, RoutedEventArgs e) =>
@@ -169,7 +216,7 @@ public sealed partial class MainWindow : Window
 
     private void RefreshAccent()
     {
-        AppTheme.ApplyAccent(_vm.ColorTheme);
+        AppTheme.ApplyAccent(_vm.EffectiveColorTheme);
 
         // Accent brushes are resolved per theme and cached, so the tree only picks up
         // the new ones on a theme change: flip to the other theme and straight back.
@@ -186,8 +233,8 @@ public sealed partial class MainWindow : Window
         if (_retheming) return;
         var dark = Root.ActualTheme == ElementTheme.Dark;
         AppWindow.TitleBar.PreferredTheme = dark ? TitleBarTheme.Dark : TitleBarTheme.Light;
-        if (AppTheme.IsDark == dark && AppTheme.ColorTheme == _vm.ColorTheme) return;
-        AppTheme.Apply(dark, _vm.ColorTheme);
+        if (AppTheme.IsDark == dark && AppTheme.ColorTheme == _vm.EffectiveColorTheme) return;
+        AppTheme.Apply(dark, _vm.EffectiveColorTheme);
         PressurePill.Background = _vm.PressureColors.Tint;
         PressureText.Foreground = _vm.PressureColors.Text;
         RepaintCharts(ContentFrame);

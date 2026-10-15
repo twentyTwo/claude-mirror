@@ -27,6 +27,9 @@ $artifacts = Join-Path $repoRoot 'artifacts\portable'
 
 if (-not (Test-Path $project)) { throw "Project not found: $project" }
 
+# A "portable" label isn't a version; the app then keeps its csproj version.
+$versionProps = if ($Version -match '^\d+(\.\d+){1,3}$') { @("-p:Version=$Version") } else { @() }
+
 $commonProps = @(
     '-p:WindowsPackageType=None',
     '-p:WindowsAppSDKSelfContained=true',
@@ -40,7 +43,7 @@ foreach ($plat in @('x64', 'ARM64')) {
     dotnet publish $project -c Release `
         "-p:Platform=$plat" `
         "-p:RuntimeIdentifier=$rid" `
-        @commonProps
+        @commonProps @versionProps
     if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed for $plat." }
 }
 

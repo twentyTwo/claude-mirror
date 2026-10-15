@@ -1,6 +1,12 @@
 using ClaudeMirror.Core;
 
 var engine = new AnalysisEngine();
+// Personalized tips are Pro; the CLI goes by the license the app last confirmed, without a network check.
+if (args.Contains("--insights-ai") && !engine.Licensing.IsPro())
+{
+    Console.Error.WriteLine("--insights-ai is a Pro feature. Activate a license key in the app (Settings → License).");
+    return 2;
+}
 Console.WriteLine($"Claude directory : {engine.ClaudeDirectory}");
 var sw = System.Diagnostics.Stopwatch.StartNew();
 var snapshot = engine.Analyze();
@@ -70,6 +76,8 @@ if (args.Contains("--coach"))
     if (coach.Context is { } c)
         Console.WriteLine($"  Context growth (turn: median/p75): {string.Join("  ", c.Growth.Select(g => $"{g.Turn}: {Formatting.CompactTokens(g.Median)}/{Formatting.CompactTokens(g.Upper)}"))}");
 }
+
+return 0;
 
 static void PrintInsight(Insight i)
 {

@@ -94,6 +94,7 @@ public partial class MainViewModel : ObservableObject
         _engine = new AnalysisEngine();
         DataSourceText = $"Data source: {_engine.ClaudeDirectory}";
         InitInsights();
+        SyncLicense();
 
         _timer = dispatcher.CreateTimer();
         _timer.Interval = TimeSpan.FromSeconds(60);
@@ -154,6 +155,7 @@ public partial class MainViewModel : ObservableObject
 
             var pressure = _engine.Pressure(snapshot);
             ApplySnapshot(snapshot, pressure);
+            await RevalidateLicenseAsync();
         }
         finally
         {

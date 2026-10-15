@@ -29,7 +29,18 @@ public sealed partial class SettingsPage : Page
         BuildColorChoices();
         // Light and dark use different shades, so the tiles follow the mode.
         ActualThemeChanged += (_, _) => BuildColorChoices();
+        // Without Pro the picker shows the default theme that is actually in use.
+        Vm.PropertyChanged += OnVmPropertyChanged;
+        Unloaded += (_, _) => Vm.PropertyChanged -= OnVmPropertyChanged;
+        VersionText.Text = $"Claude Mirror {typeof(App).Assembly.GetName().Version?.ToString(3)}";
     }
+
+    private void OnVmPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(MainViewModel.IsPro)) BuildColorChoices();
+    }
+
+    private void OnBuyClick(object sender, RoutedEventArgs e) => ProLockOverlay.OpenCheckout();
 
     private void BuildColorChoices()
     {
@@ -37,7 +48,7 @@ public sealed partial class SettingsPage : Page
         var options = AppColorThemes.All.Select(t => Option(t, dark)).ToList();
         _rebuilding = true;
         ColorChoice.ItemsSource = options;
-        ColorChoice.SelectedItem = options.First(o => o.Theme == Vm.ColorTheme);
+        ColorChoice.SelectedItem = options.First(o => o.Theme == Vm.EffectiveColorTheme);
         _rebuilding = false;
     }
 

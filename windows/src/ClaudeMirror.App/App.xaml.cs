@@ -22,13 +22,15 @@ public partial class App : Application
     {
         // Settle the theme before anything builds charts or badges; the window keeps it in sync afterwards.
         var settings = AppSettings.Load();
-        AppTheme.ApplyAccent(settings.ColorTheme);
+        // Color themes are Pro; the saved choice is kept for when Pro is active again.
+        var color = License.IsPro(LicenseState.Load(), DateTimeOffset.UtcNow) ? settings.ColorTheme : AppColorTheme.Default;
+        AppTheme.ApplyAccent(color);
         AppTheme.Apply(settings.Theme switch
         {
             AppThemePreference.Dark => true,
             AppThemePreference.Light => false,
             _ => RequestedTheme == ApplicationTheme.Dark,
-        }, settings.ColorTheme);
+        }, color);
 
         Vm = new MainViewModel(DispatcherQueue.GetForCurrentThread());
         MainWindow = new MainWindow();

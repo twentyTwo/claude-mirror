@@ -81,7 +81,7 @@ public partial class MainViewModel
     [RelayCommand(IncludeCancelCommand = true)]
     private async Task AnalyzeWithClaudeAsync(CancellationToken ct)
     {
-        if (_lastSnapshot is not { } snapshot) return;
+        if (!IsPro || _lastSnapshot is not { } snapshot) return;
         IsAiRunning = true;
         AiTipsStale = false;
         HasAiError = false;

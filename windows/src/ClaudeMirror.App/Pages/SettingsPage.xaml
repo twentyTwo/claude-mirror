@@ -14,6 +14,27 @@
 
             <Border Style="{StaticResource CardPanel}">
                 <StackPanel Spacing="4">
+                    <TextBlock Text="License" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <TextBlock Text="{x:Bind Vm.LicenseSummary, Mode=OneWay}" Style="{StaticResource MetricDetail}" />
+                    <StackPanel Spacing="8" Margin="0,8,0,0" Visibility="{x:Bind Vm.IsFree, Mode=OneWay}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBox Width="340" PlaceholderText="License key from your purchase email" AutomationProperties.Name="License key"
+                                     Text="{x:Bind Vm.LicenseKeyInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            <Button Content="Activate" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind Vm.ActivateLicenseCommand}" />
+                        </StackPanel>
+                        <TextBlock Text="{x:Bind Vm.LicenseError, Mode=OneWay}" TextWrapping="Wrap" Visibility="{x:Bind Vm.HasLicenseError, Mode=OneWay}"
+                                   Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
+                        <HyperlinkButton Content="Buy Pro" Padding="0" Click="OnBuyClick" />
+                    </StackPanel>
+                    <Button Content="Deactivate on this PC" Margin="0,8,0,0" Command="{x:Bind Vm.DeactivateLicenseCommand}"
+                            Visibility="{x:Bind Vm.IsPro, Mode=OneWay}"
+                            ToolTipService.ToolTip="Frees this PC's activation so you can use the key on another one" />
+                    <TextBlock x:Name="VersionText" Style="{StaticResource MetricDetail}" Margin="0,8,0,0" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource CardPanel}">
+                <StackPanel Spacing="4">
                     <TextBlock Text="Appearance" Style="{StaticResource BodyStrongTextBlockStyle}" />
                     <TextBlock Text="Light or dark, or follow Windows." Style="{StaticResource MetricDetail}" />
                     <RadioButtons x:Name="ThemeChoice" SelectionChanged="OnThemeChanged" Margin="0,4,0,0"
@@ -30,7 +51,9 @@
                     <TextBlock Text="Color theme" Style="{StaticResource BodyStrongTextBlockStyle}" />
                     <TextBlock Text="Each theme is an accent color (top) with a matching set of chart colors (bottom). Limit colors (green, amber, red) stay the same."
                                Style="{StaticResource MetricDetail}" />
-                    <GridView x:Name="ColorChoice" SelectionMode="Single"
+                    <TextBlock Text="Color themes are part of Pro. Activate a license above to use them."
+                               Style="{StaticResource MetricDetail}" Visibility="{x:Bind Vm.IsFree, Mode=OneWay}" />
+                    <GridView x:Name="ColorChoice" SelectionMode="Single" IsEnabled="{x:Bind Vm.IsPro, Mode=OneWay}"
                               SelectionChanged="OnColorChanged" Margin="-4,8,0,-8" AutomationProperties.Name="Color theme">
                         <GridView.ItemTemplate>
                             <!-- The whole combination: the accent band over the theme's three chart colors. -->
