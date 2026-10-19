@@ -24,3 +24,8 @@ windows/src/ClaudeMirror.App/Add-AppDevPackage.ps1
 windows/src/ClaudeMirror.App/Add-AppDevPackage.resources/
 windows/src/ClaudeMirror.App/Install.ps1
 windows/src/ClaudeMirror.App/ClaudeMirror.App_*.msix
+
+# Swift Package Manager
+.build/
+.swiftpm/
+macos/dist/

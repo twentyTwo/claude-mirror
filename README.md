@@ -5,8 +5,9 @@ rate-limit status (5-hour and weekly windows, straight from Claude Code's own ca
 token usage per day / project / model / session, and estimated cost — with a colored
 usage indicator drawn directly on the **taskbar button** (green → yellow → red).
 
-A macOS (SwiftUI) sibling app is planned; `macos/` currently holds only a parked
-skeleton (package manifest + pricing table).
+A native **macOS** version (SwiftUI + Swift Charts) lives in `macos/`: the same pages and
+analysis, with the live limits in the **menu bar** and on the **Dock icon** instead of the
+taskbar. See [Quick start (macOS)](#quick-start-macos).
 
 ## Quick start (Windows)
 
@@ -29,6 +30,46 @@ dotnet run --project windows/tools/ClaudeMirror.Cli
 `dotnet run` launches the app unpackaged-with-identity (debug). Closing the window
 hides it to the background — the taskbar usage strip stays live; right-click the strip
 to exit. The window auto-refreshes every 60 seconds.
+
+## Quick start (macOS)
+
+Prerequisites: macOS 14 (Sonoma) or later with Xcode 16 or the Command Line Tools
+(`xcode-select --install`).
+
+```sh
+# run the app straight from the package
+cd macos && swift run ClaudeMirror
+
+# run the tests (the core also builds and tests on Linux)
+cd macos && swift test
+
+# quick CLI summary of your usage (same engine as the app)
+cd macos && swift run claude-mirror --insights --coach
+
+# build "Claude Mirror.app" (universal, ad-hoc signed) + a ZIP into macos/dist/
+macos/scripts/build-app.sh 0.1.0
+```
+
+Move `Claude Mirror.app` to `/Applications`. The app is ad-hoc signed, so the first launch on
+another Mac needs right-click › **Open** (or System Settings › Privacy & Security › *Open Anyway*).
+
+What's different from Windows, and why:
+
+| Windows | macOS |
+|---|---|
+| Taskbar strip `5h 24% · 7d 68%` | **Menu bar item**: two mini bars + `5h 24% · 7d 68%`; click it for a panel with both meters, reset times, the data source, Refresh, Settings and Quit |
+| Dynamic taskbar icon with two bars | **Dock icon** redrawn with live 5h/7d bars (green < 70%, amber < 90%, red beyond); the normal icon returns when there's no limit data |
+| Window title with the percentages | Window subtitle (`Claude Mirror — 5h 13% · 7d 32%`) |
+| Navigation pane + Settings page | Sidebar (Dashboard, Breakdown, Insights, Personalized tips) + a standard **Settings window** (⌘,) |
+| Breakdown tabs | Segmented control in the toolbar; Sessions is a sortable native table with search |
+| `shell:startup` shortcut | **Open at login** toggle in Settings (system Login Items) |
+| Credentials in `~/.claude/.credentials.json` | Same file, else the `Claude Code-credentials` **Keychain** item Claude Code uses on macOS (macOS asks once before sharing it) |
+| `%LOCALAPPDATA%\ClaudeMirror\` | `~/Library/Application Support/ClaudeMirror/` (same `settings.json` keys) |
+
+Closing the window keeps the app running in the menu bar; quit from the menu bar panel or ⌘Q.
+Settings › Data lets you point at another Claude folder, a pricing override, the `claude`
+executable (GUI apps don't see your shell `PATH`; common install locations are searched), and
+set the fallback token budgets.
 
 ## Install (no build)
 
@@ -165,7 +206,12 @@ windows/
   src/ClaudeMirror.App/        # WinUI 3 app (taskbar window + taskbar progress overlay)
   tests/ClaudeMirror.Core.Tests/
   tools/ClaudeMirror.Cli/      # console summary
-macos/                       # parked skeleton — Swift package manifest + pricing table
+macos/
+  Sources/ClaudeMirrorCore/  # Swift port of the engine (Foundation only, also builds on Linux)
+  Sources/ClaudeMirror/      # SwiftUI app (window, menu bar extra, Dock icon, Settings)
+  Sources/claude-mirror/     # console summary
+  Tests/ClaudeMirrorCoreTests/
+  scripts/build-app.sh       # .app bundle + ZIP
 ```
 
 ## Status & caveats
@@ -174,4 +220,4 @@ macos/                       # parked skeleton — Swift package manifest + pric
 - The transcript JSONL format is unofficial and unversioned; the parser is tolerant
   and fixture-tested, but Claude Code changes may surface as test failures.
 - Cost figures are estimates from a bundled price table.
-- macOS app: not yet implemented.
+- macOS app: feature port of the Windows app; the core is covered by the same fixture tests.
