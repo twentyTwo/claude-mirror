@@ -118,13 +118,11 @@ struct DashboardView: View {
 // MARK: Charts
 
 /// Shared axis styling: percent labels on the value axis.
-struct PercentAxis: AxisContent {
-    var body: some AxisContent {
-        AxisMarks { value in
-            AxisGridLine().foregroundStyle(ChartColors.grid)
-            AxisValueLabel {
-                if let v = value.as(Double.self) { Text("\(Fmt.n0(v))%").foregroundStyle(ChartColors.text) }
-            }
+func percentAxis() -> some AxisContent {
+    AxisMarks { value in
+        AxisGridLine().foregroundStyle(ChartColors.grid)
+        AxisValueLabel {
+            if let v = value.as(Double.self) { Text("\(Fmt.n0(v))%").foregroundStyle(ChartColors.text) }
         }
     }
 }
@@ -146,7 +144,7 @@ struct WeekdayChart: View {
                         Text("\(Fmt.n1(value))%").font(.caption2).foregroundStyle(ChartColors.text)
                     }
             }
-            .chartYAxis { PercentAxis() }
+            .chartYAxis { percentAxis() }
             .frame(height: 230)
             Text("▲ busiest · ▼ quietest · last 30 days").font(.caption).foregroundStyle(.secondary)
         } else {
@@ -243,7 +241,7 @@ struct WeeklyLimitChart: View {
             .chartForegroundStyleScale(["Used": palette.lead, "Projected by reset": palette.lead.opacity(0.33)])
             .chartLegend(position: .top, alignment: .leading)
             .chartYScale(domain: 0...top)
-            .chartYAxis { PercentAxis() }
+            .chartYAxis { percentAxis() }
             .frame(height: 230)
             if weeks.count < p.weeks.count {
                 Detail("Earlier weeks appear once a limit reading of \(UsageProfile.minCalibrationPercent)% or more is available — they're estimated from it.")
@@ -272,7 +270,7 @@ struct ContextSizeChart: View {
             }
             .chartForegroundStyleScale(["Under 150K": palette.muted, "150K+ context": palette.second])
             .chartLegend(position: .top, alignment: .leading)
-            .chartYAxis { PercentAxis() }
+            .chartYAxis { percentAxis() }
             .frame(height: 230)
         } else {
             EmptyNote(text: "Loading…")
@@ -338,7 +336,7 @@ struct FiveHourWindowsChart: View {
             .chartYScale(domain: 0...(calibrated ? 110 : max(1, (values.max() ?? 1) * 1.1)))
             .chartYAxis {
                 if calibrated {
-                    PercentAxis()
+                    percentAxis()
                 } else {
                     AxisMarks { value in
                         AxisGridLine().foregroundStyle(ChartColors.grid)

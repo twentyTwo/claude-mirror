@@ -101,6 +101,7 @@ public final class ClaudeInsightsClient: @unchecked Sendable {
         var stdout = Data()
         var stderr = Data()
         var timedOut = false
+        var timer: DispatchWorkItem?
     }
 
     /// Runs the CLI with the prompt on stdin. Throws `InsightsError` with a user-facing message on failure,
@@ -146,6 +147,7 @@ public final class ClaudeInsightsClient: @unchecked Sendable {
                         process.terminate()
                     }
                 }
+                box.timer = timer
                 DispatchQueue.global().asyncAfter(deadline: .now() + Self.timeout, execute: timer)
                 DispatchQueue.global().async {
                     let group = DispatchGroup()
@@ -164,7 +166,7 @@ public final class ClaudeInsightsClient: @unchecked Sendable {
                     try? input.close()
                     group.wait()
                     process.waitUntilExit()
-                    timer.cancel()
+                    box.timer?.cancel()
                     continuation.resume(returning: process.terminationStatus)
                 }
             }

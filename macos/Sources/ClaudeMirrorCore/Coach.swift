@@ -298,7 +298,7 @@ public enum CoachEngine {
 
     // MARK: Helpers
 
-    static func projected(_ p: UsageProfile) -> Double? {
+    public static func projected(_ p: UsageProfile) -> Double? {
         guard let week = p.currentWeek, let cur = week.estimatedPercent else { return nil }
         let elapsed = p.asOf.timeIntervalSince(week.start) / UsageProfile.week
         return elapsed >= 0.1 ? cur / elapsed : nil

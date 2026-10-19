@@ -69,7 +69,8 @@ cachedUsageUtilization: {
 Claude Mirror prefers fetching the same payload live from
 `GET https://api.anthropic.com/api/oauth/usage` with `Authorization: Bearer <token>` and
 `anthropic-beta: oauth-2025-04-20`, reusing the OAuth credentials Claude Code stores in
-`~/.claude/.credentials.json` (`claudeAiOauth.accessToken` / `refreshToken`; expired tokens
+`~/.claude/.credentials.json` — on macOS usually the login-keychain generic password
+`Claude Code-credentials` instead, holding the same JSON — (`claudeAiOauth.accessToken` / `refreshToken`; expired tokens
 are re-read or refreshed via `POST https://console.anthropic.com/v1/oauth/token`). The local
 cache is the fallback when the API is unreachable. Note the live payload writes `utilization`
 as a float and may carry percents only in `limits[]`, so parsers must accept both. The driving limit
