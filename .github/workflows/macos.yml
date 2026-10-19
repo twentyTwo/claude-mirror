@@ -1,0 +1,26 @@
+name: macOS
+
+on:
+  push:
+    paths: ['macos/**', 'spec/**', '.github/workflows/macos.yml']
+  pull_request:
+    paths: ['macos/**', 'spec/**', '.github/workflows/macos.yml']
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Test the core
+        working-directory: macos
+        run: swift test
+
+      - name: Build the app bundle
+        working-directory: macos
+        run: scripts/build-app.sh "0.0.0-ci"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ClaudeMirror-macos
+          path: macos/dist/ClaudeMirror-*-macos.zip
