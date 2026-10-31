@@ -32,21 +32,49 @@ public sealed record RateLimitInfo(
 
     public int DrivingPercent => DrivingLimit?.Percent ?? Math.Max(FiveHour?.UtilizationPercent ?? 0, SevenDay?.UtilizationPercent ?? 0);
 
+    private RateLimitEntry? SessionEntry => Limits.FirstOrDefault(l => l.Kind is "session" or "five_hour");
+
+    /// <summary>The all-models weekly entry; a model-specific weekly entry (same group) only when that is all there is.</summary>
+    private RateLimitEntry? WeeklyEntry =>
+        Limits.FirstOrDefault(l => l.Kind == "weekly_all") ?? Limits.FirstOrDefault(l => l.Group == "weekly");
+
     /// <summary>5-hour percent: flat window when present, else the session entry of limits[]. The live API writes floats and can null the flat windows.</summary>
-    public int? EffectiveFiveHourPercent =>
-        FiveHour?.UtilizationPercent
-        ?? Limits.FirstOrDefault(l => l.Kind is "session" or "five_hour")?.Percent;
+    public int? EffectiveFiveHourPercent => FiveHour?.UtilizationPercent ?? SessionEntry?.Percent;
 
     /// <summary>Weekly percent: flat window when present, else the weekly entry of limits[].</summary>
-    public int? EffectiveSevenDayPercent =>
-        SevenDay?.UtilizationPercent
-        ?? Limits.FirstOrDefault(l => l.Group == "weekly" || l.Kind == "weekly_all")?.Percent;
+    public int? EffectiveSevenDayPercent => SevenDay?.UtilizationPercent ?? WeeklyEntry?.Percent;
 
-    public DateTimeOffset? EffectiveFiveHourResetsAt =>
-        FiveHour?.ResetsAt ?? Limits.FirstOrDefault(l => l.Kind is "session" or "five_hour")?.ResetsAt;
+    public DateTimeOffset? EffectiveFiveHourResetsAt => FiveHour?.ResetsAt ?? SessionEntry?.ResetsAt;
 
-    public DateTimeOffset? EffectiveSevenDayResetsAt =>
-        SevenDay?.ResetsAt ?? Limits.FirstOrDefault(l => l.Group == "weekly" || l.Kind == "weekly_all")?.ResetsAt;
+    public DateTimeOffset? EffectiveSevenDayResetsAt => SevenDay?.ResetsAt ?? WeeklyEntry?.ResetsAt;
+
+    /// <summary>
+    /// The state as of <paramref name="now"/>: a window whose reset time has passed
+    /// has rolled over to 0%. Claude Code's cache can be days old, and without this
+    /// it shows a long-gone window's percent. The weekly window keeps its cadence,
+    /// so its next reset is known; a new 5-hour window only starts on the next
+    /// message, so its reset is unknown until the next fetch.
+    /// </summary>
+    public RateLimitInfo AsOf(DateTimeOffset now)
+    {
+        RateLimitWindow? Roll(RateLimitWindow? w, bool weekly) =>
+            w?.ResetsAt is { } r && r <= now
+                ? w with { UtilizationPercent = 0, ResetsAt = weekly ? NextWeekly(r, now) : null, UsedDollars = null, RemainingDollars = null }
+                : w;
+
+        return this with
+        {
+            FiveHour = Roll(FiveHour, weekly: false),
+            SevenDay = Roll(SevenDay, weekly: true),
+            Limits = Limits.Select(l => l.ResetsAt is { } r && r <= now
+                    ? l with { Percent = 0, Severity = "normal", ResetsAt = l.Group == "weekly" ? NextWeekly(r, now) : null }
+                    : l)
+                .ToList(),
+        };
+    }
+
+    private static DateTimeOffset NextWeekly(DateTimeOffset passed, DateTimeOffset now) =>
+        passed.AddDays(7 * (Math.Floor((now - passed).TotalDays / 7) + 1));
 }
 
 public static class RateLimitReader

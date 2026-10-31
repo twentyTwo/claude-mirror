@@ -139,6 +139,44 @@ public class RateLimitReaderTests : FixtureBase
         Assert.Equal(UsagePressureState.Ok, p.State);
     }
 
+    [Fact]
+    public void AsOfRollsOverWindowsWhoseResetHasPassed()
+    {
+        // Sample resets: 5-hour 2026-09-06 07:29:59Z, weekly 2026-09-11 11:59:59Z.
+        var info = RateLimitReader.Read(TempHomeWithUtilization(SampleJson))!;
+
+        // Before either reset: unchanged.
+        var early = info.AsOf(new DateTimeOffset(2026, 9, 6, 6, 0, 0, TimeSpan.Zero));
+        Assert.Equal(24, early.EffectiveFiveHourPercent);
+        Assert.Equal(24, early.EffectiveSevenDayPercent);
+
+        // Weeks later (a days-old Claude Code cache): both windows are spent.
+        var later = info.AsOf(new DateTimeOffset(2026, 9, 26, 9, 0, 0, TimeSpan.Zero));
+        Assert.Equal(0, later.EffectiveFiveHourPercent);
+        Assert.Null(later.EffectiveFiveHourResetsAt); // next 5-hour window starts on next use
+        Assert.Equal(0, later.EffectiveSevenDayPercent);
+        Assert.Equal(new DateTimeOffset(2026, 10, 2, 11, 59, 59, TimeSpan.Zero), later.EffectiveSevenDayResetsAt!.Value, precision: TimeSpan.FromSeconds(1));
+        Assert.All(later.Limits, l => Assert.Equal(0, l.Percent));
+        Assert.Equal(UsagePressureState.Ok, UsagePressure.FromRateLimits(later).State);
+    }
+
+    [Fact]
+    public void WeeklyFallbackPrefersAllModelsEntry()
+    {
+        var json = """
+            {
+              "limits": [
+                { "kind": "weekly_opus", "group": "weekly", "percent": 90, "severity": "warning", "is_active": false },
+                { "kind": "weekly_all", "group": "weekly", "percent": 20, "severity": "normal", "is_active": false }
+              ]
+            }
+            """;
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        var info = RateLimitReader.ParseUtilization(doc.RootElement, DateTimeOffset.UtcNow);
+
+        Assert.Equal(20, info!.EffectiveSevenDayPercent);
+    }
+
     [Theory]
     [InlineData("warning", UsagePressureState.Warning)]
     [InlineData("critical", UsagePressureState.High)]
