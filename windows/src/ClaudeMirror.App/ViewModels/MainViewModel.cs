@@ -127,8 +127,10 @@ public partial class MainViewModel : ObservableObject
         {
             var snapshot = await Task.Run(() => _engine.Analyze());
 
-            // Live limits from Anthropic's API (throttled to every 5 minutes);
-            // a fresh live result beats the local Claude Code cache.
+            // Live limits from Anthropic's API (throttled to every 5 minutes).
+            // Whichever of the live result and Claude Code's cache is newer wins:
+            // the cache can be days old, and it is also newer than a live result
+            // whenever Claude Code has fetched since we last did.
             if (DateTimeOffset.Now - _liveLimitsFetchedAt > TimeSpan.FromMinutes(5))
             {
                 var live = await _engine.FetchLiveRateLimitsAsync();
@@ -138,14 +140,17 @@ public partial class MainViewModel : ObservableObject
                     _liveLimitsFetchedAt = DateTimeOffset.Now;
                 }
             }
-            if (_liveLimits is { } liveInfo && DateTimeOffset.Now - _liveLimitsFetchedAt < TimeSpan.FromMinutes(30))
+            var cached = snapshot.RateLimits;
+            if (_liveLimits is { } liveInfo && (cached is null || liveInfo.FetchedAt >= cached.FetchedAt))
             {
-                snapshot = snapshot with { RateLimits = liveInfo };
-                _limitSourceText = $"Live from Anthropic API (fetched {Age(_liveLimitsFetchedAt, snapshot.AsOf.LocalDateTime)} ago)";
+                snapshot = snapshot with { RateLimits = liveInfo.AsOf(snapshot.AsOf) };
+                _limitSourceText = $"Live from Anthropic API (fetched {Age(liveInfo.FetchedAt, snapshot.AsOf)} ago)";
             }
-            else if (snapshot.RateLimits is { } cached)
+            else if (cached is not null)
             {
-                _limitSourceText = $"From Claude Code cache ({Age(cached.FetchedAt, snapshot.AsOf)} old) — live fetch unavailable";
+                snapshot = snapshot with { RateLimits = cached.AsOf(snapshot.AsOf) };
+                _limitSourceText = $"From Claude Code cache ({Age(cached.FetchedAt, snapshot.AsOf)} old)"
+                                   + (_liveLimits is null ? " — live fetch unavailable" : "");
             }
             else
             {
@@ -184,14 +189,14 @@ public partial class MainViewModel : ObservableObject
         if (live)
         {
             var fivePct = rl!.EffectiveFiveHourPercent;
-            var fiveReset = rl.FiveHour?.ResetsAt ?? rl.Limits.FirstOrDefault(l => l.Kind == "session")?.ResetsAt;
+            var fiveReset = rl.EffectiveFiveHourResetsAt;
             FiveHourBudgetText = fivePct is { } fp
                 ? $"{fp}% · resets {ResetText(fiveReset, s.AsOf)}"
                 : "no 5-hour data";
             FiveHourDetail += ResetLine(fiveReset);
 
             var weekPct = rl.EffectiveSevenDayPercent;
-            var weekReset = rl.SevenDay?.ResetsAt ?? rl.Limits.FirstOrDefault(l => l.Group == "weekly")?.ResetsAt;
+            var weekReset = rl.EffectiveSevenDayResetsAt;
             SevenDayBudgetText = weekPct is { } wp
                 ? $"{wp}% · resets {ResetText(weekReset, s.AsOf)}"
                 : "no weekly data";
