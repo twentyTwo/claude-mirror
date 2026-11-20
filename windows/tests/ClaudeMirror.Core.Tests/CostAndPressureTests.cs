@@ -90,5 +90,49 @@ public class UsagePressureTests
         Assert.Equal(UsagePressureState.High, p.State);
         Assert.Equal(1.0, p.FiveHourFraction!.Value, precision: 9);
         Assert.Equal(0.01, p.WeeklyFraction!.Value, precision: 9);
+        Assert.Null(p.FiveHourResetsAt);
+        Assert.Null(p.WeeklyResetsAt);
+    }
+
+    [Fact]
+    public void RateLimitsCarryResetTimes()
+    {
+        var five = new DateTimeOffset(2026, 11, 20, 3, 30, 0, TimeSpan.Zero);
+        var week = new DateTimeOffset(2026, 11, 20, 12, 0, 0, TimeSpan.Zero);
+        var info = new RateLimitInfo(DateTimeOffset.UtcNow,
+            new RateLimitWindow(17, five, null, null, null, null),
+            new RateLimitWindow(75, week, null, null, null, null),
+            Array.Empty<RateLimitEntry>());
+
+        var p = UsagePressure.FromRateLimits(info);
+
+        Assert.Equal(five, p.FiveHourResetsAt);
+        Assert.Equal(week, p.WeeklyResetsAt);
+    }
+}
+
+public class TimeLeftFormattingTests
+{
+    [Theory]
+    [InlineData(0, "<1m")]
+    [InlineData(-120, "<1m")]
+    [InlineData(59, "<1m")]
+    [InlineData(45 * 60 + 59, "45m")]
+    [InlineData(2 * 3600 + 5 * 60 + 30, "2h 05m")]
+    [InlineData(23 * 3600 + 59 * 60, "23h 59m")]
+    [InlineData(3 * 86400 + 4 * 3600 + 59 * 60, "3d 4h")]
+    public void CompactTimeLeft(int seconds, string expected) =>
+        Assert.Equal(expected, Formatting.TimeLeft(TimeSpan.FromSeconds(seconds)));
+
+    [Fact]
+    public void UnknownResetHasNoTimeLeft() =>
+        Assert.Null(Formatting.TimeLeft(null, DateTimeOffset.Now));
+
+    [Fact]
+    public void ResetClockNamesTheDayOnlyWhenNotToday()
+    {
+        var now = new DateTimeOffset(2026, 11, 20, 9, 0, 0, TimeZoneInfo.Local.GetUtcOffset(new DateTime(2026, 11, 20)));
+        Assert.Equal("17:45", Formatting.ResetClock(now.AddHours(8).AddMinutes(45), now));
+        Assert.Equal("Mon 09:00", Formatting.ResetClock(now.AddDays(3), now));
     }
 }

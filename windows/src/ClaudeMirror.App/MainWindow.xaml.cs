@@ -114,6 +114,7 @@ public sealed partial class MainWindow : Window
         else if (e.PropertyName == nameof(MainViewModel.PressureText))
         {
             PressureText.Text = _vm.PressureText;
+            ToolTipService.SetToolTip(PressurePill, _vm.PressureToolTip.Length > 0 ? _vm.PressureToolTip : null);
             PressurePill.Background = _vm.PressureColors.Tint;
             PressureText.Foreground = _vm.PressureColors.Text;
             if (_vm.LastPressure is { } p)

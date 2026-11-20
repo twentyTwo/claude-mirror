@@ -43,6 +43,7 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] public partial string TotalCostText { get; private set; } = "–";
     [ObservableProperty] public partial string TotalCostNote { get; private set; } = "";
     [ObservableProperty] public partial string PressureText { get; private set; } = "";
+    [ObservableProperty] public partial string PressureToolTip { get; private set; } = "";
     [ObservableProperty] public partial StatusColors PressureColors { get; private set; } = AppTheme.Status.Unknown;
     [ObservableProperty] public partial string WindowTitle { get; private set; } = "Claude Mirror";
     [ObservableProperty] public partial string TierText { get; private set; } = "";
@@ -191,14 +192,14 @@ public partial class MainViewModel : ObservableObject
             var fivePct = rl!.EffectiveFiveHourPercent;
             var fiveReset = rl.EffectiveFiveHourResetsAt;
             FiveHourBudgetText = fivePct is { } fp
-                ? $"{fp}% · resets {ResetText(fiveReset, s.AsOf)}"
+                ? $"{fp}% · {ResetText(fiveReset, s.AsOf, unknown: "no window running")}"
                 : "no 5-hour data";
             FiveHourDetail += ResetLine(fiveReset);
 
             var weekPct = rl.EffectiveSevenDayPercent;
             var weekReset = rl.EffectiveSevenDayResetsAt;
             SevenDayBudgetText = weekPct is { } wp
-                ? $"{wp}% · resets {ResetText(weekReset, s.AsOf)}"
+                ? $"{wp}% · {ResetText(weekReset, s.AsOf, unknown: "reset time unknown")}"
                 : "no weekly data";
             SevenDayDetail += ResetLine(weekReset);
         }
@@ -210,10 +211,13 @@ public partial class MainViewModel : ObservableObject
 
         TierText = $"Plan tier: {s.UserRateLimitTier ?? s.OrganizationRateLimitTier ?? "unknown"}";
 
+        // Tooltip before text: the window applies both when the text changes, and the
+        // text carries the time left, so it changes at least as often as the tooltip.
         PressureColors = AppTheme.Status.For(p.State);
         var parts = new List<string>(2);
-        if (p.FiveHourFraction is { } five) parts.Add($"5h {five:P0}");
-        if (p.WeeklyFraction is { } week) parts.Add($"7d {week:P0}");
+        if (p.FiveHourFraction is { } five) parts.Add(LimitText.Pill("5h", five, p.FiveHourResetsAt, s.AsOf));
+        if (p.WeeklyFraction is { } week) parts.Add(LimitText.Pill("7d", week, p.WeeklyResetsAt, s.AsOf));
+        PressureToolTip = LimitText.ToolTip(p, s.AsOf);
         PressureText = parts.Count > 0 ? string.Join("  ·  ", parts) : "no limit data";
 
         if (live)
@@ -332,14 +336,8 @@ public partial class MainViewModel : ObservableObject
             : $"{(int)age.TotalDays}d";
     }
 
-    private static string ResetText(DateTimeOffset? resetsAt, DateTimeOffset now)
-    {
-        if (resetsAt is null) return "—";
-        var left = resetsAt.Value - now;
-        return left <= TimeSpan.Zero ? resetsAt.Value.LocalDateTime.ToString("HH:mm")
-            : left.TotalDays >= 1 ? $"in {(int)left.TotalDays}d {left.Hours}h"
-            : $"in {(int)left.TotalHours}h {left.Minutes:D2}m";
-    }
+    private static string ResetText(DateTimeOffset? resetsAt, DateTimeOffset now, string unknown) =>
+        resetsAt is { } r ? $"resets in {Formatting.TimeLeft(r - now)}" : unknown;
 
     /// <summary>Tooltip line with the exact reset time, which the compact caption leaves out.</summary>
     private static string ResetLine(DateTimeOffset? resetsAt) =>

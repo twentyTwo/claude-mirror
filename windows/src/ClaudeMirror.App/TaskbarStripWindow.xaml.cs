@@ -2,6 +2,7 @@ using ClaudeMirror.App.Services;
 using ClaudeMirror.Core;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using WinRT.Interop;
@@ -10,7 +11,8 @@ namespace ClaudeMirror.App;
 
 /// <summary>
 /// Text-in-the-taskbar overlay: a frameless topmost chip drawn over the primary
-/// taskbar just left of the tray, showing live "5h % · 7d %" in pressure colors.
+/// taskbar just left of the tray. Two lines, "5h 17% 2h 05m" over "7d 75% 3d 4h":
+/// percent used in pressure colors and the time left until each window resets.
 /// Windows 11 has no third-party taskbar API, so this uses the TrafficMonitor
 /// technique: a tool window (invisible to the taskbar and Alt+Tab) that never
 /// activates and periodically re-asserts its z-order above the shell taskbar.
@@ -21,18 +23,18 @@ public sealed partial class TaskbarStripWindow : Window
 
     /// <summary>Chip colors for one taskbar mode; the state colors are text-grade (4.5:1 or better on the chip).</summary>
     private sealed record StripPalette(
-        SolidColorBrush Background, SolidColorBrush Label, SolidColorBrush Separator,
+        SolidColorBrush Background, SolidColorBrush Label,
         SolidColorBrush Ok, SolidColorBrush Warning, SolidColorBrush High, SolidColorBrush Dim);
 
     // Dark: brighter variants of the icon palette (UsageIconFactory.StateColor), whose dark
     // saturated colors fall under 4.5:1 as small text on the near-black chip; these sit at 6-10:1.
     private static readonly StripPalette DarkPalette = new(
-        Brush(0xE6, 0x1C1C1C), Brush(0xCC, 0xFFFFFF), Brush(0x80, 0xFFFFFF),
+        Brush(0xE6, 0x1C1C1C), Brush(0xCC, 0xFFFFFF),
         Brush(0xFF, 0x4CC38A), Brush(0xFF, 0xF5A623), Brush(0xFF, 0xFF6B5E), Brush(0xB3, 0xFFFFFF));
 
     // Light: a near-white chip on the light taskbar with the light theme's text-grade status colors.
     private static readonly StripPalette LightPalette = new(
-        Brush(0xF2, 0xF9F9F9), Brush(0xCC, 0x000000), Brush(0x80, 0x000000),
+        Brush(0xF2, 0xF9F9F9), Brush(0xCC, 0x000000),
         Brush(0xFF, 0x0E6B3C), Brush(0xFF, 0x7A5200), Brush(0xFF, 0xA3221A), Brush(0x9E, 0x000000));
 
     private readonly IntPtr _hwnd;
@@ -93,6 +95,8 @@ public sealed partial class TaskbarStripWindow : Window
             // apps, Win+D) and can move/resize; re-claim topmost and re-dock.
             PlaceOnTaskbar();
             ApplyTaskbarTheme();
+            // The time left counts down between data refreshes.
+            if (_lastPressure is { } p) Render(p);
         };
         _keepAlive.Start();
     }
@@ -100,18 +104,31 @@ public sealed partial class TaskbarStripWindow : Window
     public void Update(UsagePressure pressure)
     {
         _lastPressure = pressure;
+        Render(pressure);
+    }
+
+    private void Render(UsagePressure pressure)
+    {
+        var now = DateTimeOffset.Now;
         int? fivePct = pressure.FiveHourFraction is { } f ? (int)Math.Round(f * 100) : null;
         int? sevenPct = pressure.WeeklyFraction is { } w ? (int)Math.Round(w * 100) : null;
+        var fiveLeft = fivePct is null ? "" : LimitText.Left(pressure.FiveHourResetsAt, now);
+        var sevenLeft = sevenPct is null ? "" : LimitText.Left(pressure.WeeklyResetsAt, now);
 
-        var key = $"{fivePct}|{sevenPct}|{pressure.State}";
+        var key = $"{fivePct}|{fiveLeft}|{sevenPct}|{sevenLeft}|{pressure.State}";
         if (key == _lastKey) return;
         _lastKey = key;
 
         FiveValue.Text = fivePct is { } fp ? $"{fp}%" : "--";
         FiveValue.Foreground = BrushFor(fivePct is null ? null : UsageIconFactory.StateForFraction(pressure.FiveHourFraction!.Value));
+        FiveLeft.Text = fiveLeft;
         SevenValue.Text = sevenPct is { } sp ? $"{sp}%" : "--";
         SevenValue.Foreground = BrushFor(sevenPct is null ? null : UsageIconFactory.StateForFraction(pressure.WeeklyFraction!.Value));
+        SevenLeft.Text = sevenLeft;
         Underline.Background = BrushFor(pressure.State);
+
+        var details = LimitText.ToolTip(pressure, now);
+        ToolTipService.SetToolTip(Root, (details.Length > 0 ? details + "\n" : "") + "Click to open, right-click for menu");
     }
 
     private SolidColorBrush BrushFor(UsagePressureState? state) => state switch
@@ -130,7 +147,7 @@ public sealed partial class TaskbarStripWindow : Window
         _palette = palette;
         Root.Background = palette.Background;
         FiveLabel.Foreground = SevenLabel.Foreground = palette.Label;
-        Separator.Foreground = palette.Separator;
+        FiveLeft.Foreground = SevenLeft.Foreground = palette.Dim;
         _lastKey = null;
         if (_lastPressure is { } p) Update(p);
         else
@@ -149,8 +166,10 @@ public sealed partial class TaskbarStripWindow : Window
         var dpi = PInvoke.GetDpiForWindow(_hwnd);
         var scale = dpi == 0 ? 1.0 : dpi / 96.0;
         var margin = (int)Math.Round(8 * scale);
+        // Two lines of text need most of the taskbar's height: 40 of 48 px, like a taskbar button.
+        var verticalMargin = (int)Math.Round(4 * scale);
 
-        const int widthEffective = 150;
+        const int widthEffective = 136;
         int width = (int)Math.Round(widthEffective * scale);
         int height;
         int top;
@@ -158,7 +177,7 @@ public sealed partial class TaskbarStripWindow : Window
 
         if (TaskbarInfo.TryGetTaskbarRect(out var tb))
         {
-            height = Math.Max(24, (tb.Bottom - tb.Top) - 2 * margin);
+            height = Math.Max(24, (tb.Bottom - tb.Top) - 2 * verticalMargin);
             top = tb.Top + ((tb.Bottom - tb.Top) - height) / 2;
             left = TaskbarInfo.TryGetTrayRect(out var tray) && tray.Left - width - margin >= tb.Left
                 ? tray.Left - width - margin
@@ -168,7 +187,7 @@ public sealed partial class TaskbarStripWindow : Window
         {
             // No taskbar answer: park at the bottom-right of the primary work area.
             var work = DisplayArea.Primary.WorkArea;
-            height = (int)Math.Round(32 * scale);
+            height = (int)Math.Round(40 * scale);
             top = work.Y + work.Height - height - margin;
             left = work.X + work.Width - width - margin;
         }

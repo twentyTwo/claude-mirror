@@ -119,15 +119,17 @@ ZIP avoids that entirely; revisit MSIX if a real code-signing certificate shows 
 Both limits are visible on the taskbar button itself, and as text on the taskbar:
 
 - the **taskbar strip** — a small always-on-top chip drawn onto the taskbar just left of
-  the system tray, showing `5h 24% · 7d 68%` as live text in the same colors (the
-  TrafficMonitor technique; primary-display taskbar only). Click it to open the window,
-  right-click to exit;
+  the system tray, one line per limit: `5h 24% 2h 05m` over `7d 68% 3d 4h`, the percent
+  used in the same colors and the time left until that limit resets (the TrafficMonitor
+  technique; primary-display taskbar only). Hover for the exact reset times, click it to
+  open the window, right-click to exit;
 - the **taskbar icon itself is dynamic** — a dark chip with two mini progress bars,
   `5h` and `7d`, each filled to its live percent and colored independently
   (green < 70%, yellow < 90%, red beyond), redrawn whenever the limits move;
 - the **progress bar** on the button highlights the driving limit with the same colors;
 - the **window title** spells both out — `Claude Mirror — 5h 13% · 7d 32%` — visible as the
-  taskbar label (with labels shown) and on hover.
+  taskbar label (with labels shown) and on hover; inside the window, the title-bar pill adds
+  the time left, `5h 13% (2h 05m left) · 7d 32% (3d 4h left)`.
 
 ## Where the data comes from
 
