@@ -140,9 +140,10 @@ Both limits are visible on the taskbar button itself, and as text on the taskbar
 
 Details and edge cases: [docs/data-format.md](docs/data-format.md).
 
-Token/cost analysis is fully local. The only network call is the live-limits fetch to
-api.anthropic.com using Claude Code's existing credentials — no separate login, and no
-credentials are ever sent anywhere else.
+Token/cost analysis is fully local. The only network calls are the live-limits fetch to
+api.anthropic.com using Claude Code's existing credentials and, when that sign-in has
+expired (Claude Code's token lasts 8 hours), renewing it at platform.claude.com the same
+way Claude Code does — no separate login, and no credentials are ever sent anywhere else.
 
 ## Settings
 
