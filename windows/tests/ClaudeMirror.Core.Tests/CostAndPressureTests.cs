@@ -109,6 +109,47 @@ public class UsagePressureTests
         Assert.Equal(five, p.FiveHourResetsAt);
         Assert.Equal(week, p.WeeklyResetsAt);
     }
+
+    private static UsagePressure Pressure(int fivePct, DateTimeOffset fiveReset, int weekPct, DateTimeOffset weekReset, string severity = "normal") =>
+        UsagePressure.FromRateLimits(new RateLimitInfo(DateTimeOffset.UtcNow,
+            new RateLimitWindow(fivePct, fiveReset, null, null, null, null),
+            new RateLimitWindow(weekPct, weekReset, null, null, null, null),
+            new[] { new RateLimitEntry("session", "session", fivePct, severity, fiveReset, IsActive: true) }));
+
+    [Fact]
+    public void AsOfBeforeAnyResetIsUnchanged()
+    {
+        var now = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
+        var p = Pressure(95, now.AddMinutes(1), 40, now.AddDays(2), severity: "critical");
+
+        Assert.Same(p, p.AsOf(now));
+    }
+
+    [Fact]
+    public void AsOfAfterFiveHourResetDropsItToZero()
+    {
+        var now = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
+        var weekReset = now.AddDays(2);
+        var p = Pressure(95, now.AddSeconds(-10), 40, weekReset).AsOf(now);
+
+        Assert.Equal(0, p.FiveHourFraction);
+        Assert.Null(p.FiveHourResetsAt);
+        Assert.Equal(0.40, p.WeeklyFraction!.Value, precision: 9);
+        Assert.Equal(weekReset, p.WeeklyResetsAt);
+        Assert.Equal(UsagePressureState.Ok, p.State);
+    }
+
+    [Fact]
+    public void AsOfAfterWeeklyResetRollsToNextWeek()
+    {
+        var now = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
+        var weekReset = now.AddMinutes(-5);
+        var p = Pressure(10, now.AddHours(3), 99, weekReset).AsOf(now);
+
+        Assert.Equal(0, p.WeeklyFraction);
+        Assert.Equal(weekReset.AddDays(7), p.WeeklyResetsAt);
+        Assert.Equal(0.10, p.FiveHourFraction!.Value, precision: 9);
+    }
 }
 
 public class TimeLeftFormattingTests

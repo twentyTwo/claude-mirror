@@ -73,7 +73,7 @@ public sealed record RateLimitInfo(
         };
     }
 
-    private static DateTimeOffset NextWeekly(DateTimeOffset passed, DateTimeOffset now) =>
+    internal static DateTimeOffset NextWeekly(DateTimeOffset passed, DateTimeOffset now) =>
         passed.AddDays(7 * (Math.Floor((now - passed).TotalDays / 7) + 1));
 }
 
