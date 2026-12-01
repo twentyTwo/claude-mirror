@@ -119,9 +119,9 @@ public sealed record UsagePressure(double? FiveHourFraction, double? WeeklyFract
 
     /// <summary>
     /// This pressure at <paramref name="now"/>: a window whose reset has passed since the
-    /// data was read is back to 0% (the weekly one rolls to its next reset), as
+    /// data was read has an unknown percent until the next reading, as
     /// <see cref="RateLimitInfo.AsOf"/> does on the next refresh. Lets a display that ticks
-    /// between refreshes count down past a reset instead of sitting at "&lt;1m".
+    /// between refreshes stop counting at a reset instead of sitting at "&lt;1m".
     /// </summary>
     public UsagePressure AsOf(DateTimeOffset now)
     {
@@ -129,12 +129,10 @@ public sealed record UsagePressure(double? FiveHourFraction, double? WeeklyFract
         var weekRolled = WeeklyResetsAt is { } w && w <= now;
         if (!fiveRolled && !weekRolled) return this;
 
-        var five = fiveRolled ? 0 : FiveHourFraction;
-        var week = weekRolled ? 0 : WeeklyFraction;
-        return FromFractions(five, week, severity: null) with
+        return FromFractions(fiveRolled ? null : FiveHourFraction, weekRolled ? null : WeeklyFraction, severity: null) with
         {
             FiveHourResetsAt = fiveRolled ? null : FiveHourResetsAt,
-            WeeklyResetsAt = weekRolled ? RateLimitInfo.NextWeekly(WeeklyResetsAt!.Value, now) : WeeklyResetsAt,
+            WeeklyResetsAt = weekRolled ? null : WeeklyResetsAt,
         };
     }
 

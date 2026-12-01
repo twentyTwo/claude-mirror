@@ -26,9 +26,13 @@ public partial class MainViewModel : ObservableObject
 {
     private readonly AnalysisEngine _engine;
     private readonly DispatcherQueueTimer _timer;
+    private readonly LiveLimitsStore _liveLimitsStore = new(LiveLimitsStore.DefaultPath);
     private RateLimitInfo? _liveLimits;
     private DateTimeOffset _liveLimitsFetchedAt = DateTimeOffset.MinValue;
     private string _limitSourceText = "";
+    private bool _weeklyAwaitingLive;
+
+    private const string WaitingForLive = "waiting for live data";
 
     [ObservableProperty] public partial bool IsLoading { get; private set; } = true;
     [ObservableProperty] public partial string AsOfText { get; private set; } = "Loading…";
@@ -94,6 +98,9 @@ public partial class MainViewModel : ObservableObject
     {
         _engine = new AnalysisEngine();
         DataSourceText = $"Data source: {_engine.ClaudeDirectory}";
+        // The last live reading from a previous run; its age decides when to fetch again.
+        _liveLimits = _liveLimitsStore.Load();
+        if (_liveLimits is { } saved) _liveLimitsFetchedAt = saved.FetchedAt;
         InitInsights();
 
         _timer = dispatcher.CreateTimer();
@@ -132,20 +139,27 @@ public partial class MainViewModel : ObservableObject
             // Whichever of the live result and Claude Code's cache is newer wins:
             // the cache can be days old, and it is also newer than a live result
             // whenever Claude Code has fetched since we last did.
-            if (DateTimeOffset.Now - _liveLimitsFetchedAt > TimeSpan.FromMinutes(5))
+            // A reset since the last live reading makes its percent unknown: fetch now, not in 5 minutes.
+            var resetSinceLive = _liveLimits is { } last
+                && last.AsOf(snapshot.AsOf) is { } rolled
+                && (rolled.FiveHourUnknownSinceReset || rolled.WeeklyUnknownSinceReset);
+            if (resetSinceLive || DateTimeOffset.Now - _liveLimitsFetchedAt > TimeSpan.FromMinutes(5))
             {
                 var live = await _engine.FetchLiveRateLimitsAsync();
                 if (live is not null)
                 {
                     _liveLimits = live;
                     _liveLimitsFetchedAt = DateTimeOffset.Now;
+                    _liveLimitsStore.Save(live);
                 }
             }
             var cached = snapshot.RateLimits;
             if (_liveLimits is { } liveInfo && (cached is null || liveInfo.FetchedAt >= cached.FetchedAt))
             {
                 snapshot = snapshot with { RateLimits = liveInfo.AsOf(snapshot.AsOf) };
-                _limitSourceText = $"Live from Anthropic API (fetched {Age(liveInfo.FetchedAt, snapshot.AsOf)} ago)";
+                _limitSourceText = snapshot.AsOf - liveInfo.FetchedAt < TimeSpan.FromMinutes(10)
+                    ? $"Live from Anthropic API (fetched {Age(liveInfo.FetchedAt, snapshot.AsOf)} ago)"
+                    : $"Last live reading, {Age(liveInfo.FetchedAt, snapshot.AsOf)} old — waiting for Anthropic's API";
             }
             else if (cached is not null)
             {
@@ -193,14 +207,14 @@ public partial class MainViewModel : ObservableObject
             var fiveReset = rl.EffectiveFiveHourResetsAt;
             FiveHourBudgetText = fivePct is { } fp
                 ? $"{fp}% · {ResetText(fiveReset, s.AsOf, unknown: "no window running")}"
-                : "no 5-hour data";
+                : rl.FiveHourUnknownSinceReset ? $"reset since the last reading · {WaitingForLive}" : "no 5-hour data";
             FiveHourDetail += ResetLine(fiveReset);
 
             var weekPct = rl.EffectiveSevenDayPercent;
             var weekReset = rl.EffectiveSevenDayResetsAt;
             SevenDayBudgetText = weekPct is { } wp
                 ? $"{wp}% · {ResetText(weekReset, s.AsOf, unknown: "reset time unknown")}"
-                : "no weekly data";
+                : rl.WeeklyUnknownSinceReset ? $"reset since the last reading · {WaitingForLive}" : "no weekly data";
             SevenDayDetail += ResetLine(weekReset);
         }
         else
@@ -216,7 +230,10 @@ public partial class MainViewModel : ObservableObject
         PressureColors = AppTheme.Status.For(p.State);
         var parts = new List<string>(2);
         if (p.FiveHourFraction is { } five) parts.Add(LimitText.Pill("5h", five, p.FiveHourResetsAt, s.AsOf));
+        else if (rl?.FiveHourUnknownSinceReset == true) parts.Add("5h ?");
         if (p.WeeklyFraction is { } week) parts.Add(LimitText.Pill("7d", week, p.WeeklyResetsAt, s.AsOf));
+        else if (rl?.WeeklyUnknownSinceReset == true) parts.Add("7d ?");
+        _weeklyAwaitingLive = rl?.WeeklyUnknownSinceReset == true;
         PressureToolTip = LimitText.ToolTip(p, s.AsOf);
         PressureText = parts.Count > 0 ? string.Join("  ·  ", parts) : "no limit data";
 

@@ -39,41 +39,56 @@ public sealed record RateLimitInfo(
         Limits.FirstOrDefault(l => l.Kind == "weekly_all") ?? Limits.FirstOrDefault(l => l.Group == "weekly");
 
     /// <summary>5-hour percent: flat window when present, else the session entry of limits[]. The live API writes floats and can null the flat windows.</summary>
-    public int? EffectiveFiveHourPercent => FiveHour?.UtilizationPercent ?? SessionEntry?.Percent;
+    public int? EffectiveFiveHourPercent =>
+        FiveHourUnknownSinceReset ? null : FiveHour?.UtilizationPercent ?? SessionEntry?.Percent;
 
     /// <summary>Weekly percent: flat window when present, else the weekly entry of limits[].</summary>
-    public int? EffectiveSevenDayPercent => SevenDay?.UtilizationPercent ?? WeeklyEntry?.Percent;
+    public int? EffectiveSevenDayPercent =>
+        WeeklyUnknownSinceReset ? null : SevenDay?.UtilizationPercent ?? WeeklyEntry?.Percent;
 
-    public DateTimeOffset? EffectiveFiveHourResetsAt => FiveHour?.ResetsAt ?? SessionEntry?.ResetsAt;
+    public DateTimeOffset? EffectiveFiveHourResetsAt =>
+        FiveHourUnknownSinceReset ? null : FiveHour?.ResetsAt ?? SessionEntry?.ResetsAt;
 
     public DateTimeOffset? EffectiveSevenDayResetsAt => SevenDay?.ResetsAt ?? WeeklyEntry?.ResetsAt;
 
     /// <summary>
-    /// The state as of <paramref name="now"/>: a window whose reset time has passed
-    /// has rolled over to 0%. Claude Code's cache can be days old, and without this
-    /// it shows a long-gone window's percent. The weekly window keeps its cadence,
-    /// so its next reset is known; a new 5-hour window only starts on the next
-    /// message, so its reset is unknown until the next fetch.
+    /// True when the 5-hour window reset after this reading was taken: its percent is
+    /// unknown until the next fetch (see <see cref="AsOf"/>).
+    /// </summary>
+    public bool FiveHourUnknownSinceReset { get; init; }
+
+    /// <summary>True when the weekly window reset after this reading was taken: its percent is unknown until the next fetch.</summary>
+    public bool WeeklyUnknownSinceReset { get; init; }
+
+    /// <summary>
+    /// The state as of <paramref name="now"/>. A window whose reset time has passed
+    /// since the reading has an unknown percent: it restarted at 0%, but whatever
+    /// was used since is not in this reading, and Claude Code's cache can be days
+    /// old. Showing 0% there claimed a full week free. The weekly window keeps its
+    /// cadence, so its next reset is known; a new 5-hour window only starts on the
+    /// next message, so its reset is unknown until the next fetch.
     /// </summary>
     public RateLimitInfo AsOf(DateTimeOffset now)
     {
-        RateLimitWindow? Roll(RateLimitWindow? w, bool weekly) =>
-            w?.ResetsAt is { } r && r <= now
-                ? w with { UtilizationPercent = 0, ResetsAt = weekly ? NextWeekly(r, now) : null, UsedDollars = null, RemainingDollars = null }
-                : w;
+        bool Passed(DateTimeOffset? reset) => reset is { } r && r <= now;
+
+        var fiveRolled = Passed(EffectiveFiveHourResetsAt);
+        var weekRolled = Passed(EffectiveSevenDayResetsAt);
+        if (!fiveRolled && !weekRolled) return this;
 
         return this with
         {
-            FiveHour = Roll(FiveHour, weekly: false),
-            SevenDay = Roll(SevenDay, weekly: true),
-            Limits = Limits.Select(l => l.ResetsAt is { } r && r <= now
-                    ? l with { Percent = 0, Severity = "normal", ResetsAt = l.Group == "weekly" ? NextWeekly(r, now) : null }
-                    : l)
-                .ToList(),
+            FiveHour = fiveRolled ? new RateLimitWindow(null, null, FiveHour?.LimitDollars, null, null, null) : FiveHour,
+            SevenDay = weekRolled
+                ? new RateLimitWindow(null, NextWeekly(EffectiveSevenDayResetsAt!.Value, now), SevenDay?.LimitDollars, null, null, null)
+                : SevenDay,
+            Limits = Limits.Where(l => !Passed(l.ResetsAt)).ToList(),
+            FiveHourUnknownSinceReset = FiveHourUnknownSinceReset || fiveRolled,
+            WeeklyUnknownSinceReset = WeeklyUnknownSinceReset || weekRolled,
         };
     }
 
-    internal static DateTimeOffset NextWeekly(DateTimeOffset passed, DateTimeOffset now) =>
+    private static DateTimeOffset NextWeekly(DateTimeOffset passed, DateTimeOffset now) =>
         passed.AddDays(7 * (Math.Floor((now - passed).TotalDays / 7) + 1));
 }
 

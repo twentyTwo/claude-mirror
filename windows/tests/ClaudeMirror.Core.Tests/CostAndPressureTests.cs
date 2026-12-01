@@ -126,13 +126,13 @@ public class UsagePressureTests
     }
 
     [Fact]
-    public void AsOfAfterFiveHourResetDropsItToZero()
+    public void AsOfAfterFiveHourResetMakesItUnknown()
     {
         var now = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
         var weekReset = now.AddDays(2);
         var p = Pressure(95, now.AddSeconds(-10), 40, weekReset).AsOf(now);
 
-        Assert.Equal(0, p.FiveHourFraction);
+        Assert.Null(p.FiveHourFraction);
         Assert.Null(p.FiveHourResetsAt);
         Assert.Equal(0.40, p.WeeklyFraction!.Value, precision: 9);
         Assert.Equal(weekReset, p.WeeklyResetsAt);
@@ -140,14 +140,14 @@ public class UsagePressureTests
     }
 
     [Fact]
-    public void AsOfAfterWeeklyResetRollsToNextWeek()
+    public void AsOfAfterWeeklyResetMakesItUnknown()
     {
         var now = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
         var weekReset = now.AddMinutes(-5);
         var p = Pressure(10, now.AddHours(3), 99, weekReset).AsOf(now);
 
-        Assert.Equal(0, p.WeeklyFraction);
-        Assert.Equal(weekReset.AddDays(7), p.WeeklyResetsAt);
+        Assert.Null(p.WeeklyFraction);
+        Assert.Null(p.WeeklyResetsAt);
         Assert.Equal(0.10, p.FiveHourFraction!.Value, precision: 9);
     }
 }
