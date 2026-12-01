@@ -110,6 +110,8 @@ public sealed partial class TaskbarStripWindow : Window
     private void Render(UsagePressure pressure)
     {
         var now = DateTimeOffset.Now;
+        // The chip redraws every few seconds between refreshes; a reset can pass in between.
+        pressure = pressure.AsOf(now);
         int? fivePct = pressure.FiveHourFraction is { } f ? (int)Math.Round(f * 100) : null;
         int? sevenPct = pressure.WeeklyFraction is { } w ? (int)Math.Round(w * 100) : null;
         var fiveLeft = fivePct is null ? "" : LimitText.Left(pressure.FiveHourResetsAt, now);
