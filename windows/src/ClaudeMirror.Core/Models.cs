@@ -92,6 +92,12 @@ public sealed record UsagePressure(double? FiveHourFraction, double? WeeklyFract
     public const double WarningThreshold = 0.70;
     public const double HighThreshold = 0.90;
 
+    /// <summary>When the 5-hour window resets. Null with token budgets, or when no window is running (one starts with the next message).</summary>
+    public DateTimeOffset? FiveHourResetsAt { get; init; }
+
+    /// <summary>When the weekly limit resets. Null with token budgets.</summary>
+    public DateTimeOffset? WeeklyResetsAt { get; init; }
+
     public static UsagePressure Evaluate(WindowUsage fiveHour, WindowUsage sevenDay, long fiveHourBudget, long weeklyBudget)
     {
         double? five = fiveHourBudget > 0 ? Math.Min(1.0, (double)fiveHour.Totals.Total / fiveHourBudget) : null;
@@ -104,7 +110,11 @@ public sealed record UsagePressure(double? FiveHourFraction, double? WeeklyFract
     {
         double? five = info.EffectiveFiveHourPercent is { } f ? Math.Min(1.0, f / 100.0) : null;
         double? week = info.EffectiveSevenDayPercent is { } w ? Math.Min(1.0, w / 100.0) : null;
-        return FromFractions(five, week, info.DrivingLimit?.Severity);
+        return FromFractions(five, week, info.DrivingLimit?.Severity) with
+        {
+            FiveHourResetsAt = five is null ? null : info.EffectiveFiveHourResetsAt,
+            WeeklyResetsAt = week is null ? null : info.EffectiveSevenDayResetsAt,
+        };
     }
 
     private static UsagePressure FromFractions(double? five, double? week, string? severity)
@@ -146,4 +156,24 @@ public static class Formatting
         >= 1 => "$" + usd.ToString("N2", CultureInfo.InvariantCulture),
         _ => "$" + usd.ToString("N3", CultureInfo.InvariantCulture),
     };
+
+    /// <summary>Time until a limit resets, compact: "&lt;1m", "45m", "2h 05m", "3d 4h".</summary>
+    public static string TimeLeft(TimeSpan left) =>
+        left < TimeSpan.FromMinutes(1) ? "<1m"
+        : left < TimeSpan.FromHours(1) ? $"{(int)left.TotalMinutes}m"
+        : left < TimeSpan.FromDays(1) ? $"{(int)left.TotalHours}h {left.Minutes:D2}m"
+        : $"{(int)left.TotalDays}d {left.Hours}h";
+
+    /// <summary>Time left until <paramref name="resetsAt"/>; null when the reset time is unknown.</summary>
+    public static string? TimeLeft(DateTimeOffset? resetsAt, DateTimeOffset now) =>
+        resetsAt is { } r ? TimeLeft(r - now) : null;
+
+    /// <summary>Local reset clock time: "09:30" today, otherwise with the weekday ("Fri 18:00").</summary>
+    public static string ResetClock(DateTimeOffset resetsAt, DateTimeOffset now)
+    {
+        var local = resetsAt.ToLocalTime();
+        return local.Date == now.ToLocalTime().Date
+            ? local.ToString("HH:mm", CultureInfo.InvariantCulture)
+            : local.ToString("ddd HH:mm", CultureInfo.InvariantCulture);
+    }
 }

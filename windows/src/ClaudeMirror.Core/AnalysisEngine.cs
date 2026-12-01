@@ -48,5 +48,8 @@ public sealed class AnalysisEngine
 
     /// <summary>Fetches live limits from Anthropic's OAuth usage endpoint using Claude Code's credentials. Null on any failure.</summary>
     public Task<RateLimitInfo?> FetchLiveRateLimitsAsync(CancellationToken ct = default) =>
-        new LiveRateLimitClient(ClaudeDirectory).FetchAsync(ct);
+        (_live ??= new LiveRateLimitClient(ClaudeDirectory)).FetchAsync(ct);
+
+    // One client for the app's lifetime, so its 429 and refresh back-offs carry across polls.
+    private LiveRateLimitClient? _live;
 }

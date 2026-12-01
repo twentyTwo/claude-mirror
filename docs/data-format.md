@@ -69,9 +69,24 @@ cachedUsageUtilization: {
 Claude Mirror prefers fetching the same payload live from
 `GET https://api.anthropic.com/api/oauth/usage` with `Authorization: Bearer <token>` and
 `anthropic-beta: oauth-2025-04-20`, reusing the OAuth credentials Claude Code stores in
-`~/.claude/.credentials.json` (`claudeAiOauth.accessToken` / `refreshToken`; expired tokens
-are re-read or refreshed via `POST https://console.anthropic.com/v1/oauth/token`). The local
-cache is the fallback when the API is unreachable. Note the live payload writes `utilization`
+`~/.claude/.credentials.json` (`claudeAiOauth.accessToken` / `refreshToken`). The access
+token lasts 8 hours, so it has usually expired when the app starts at logon, before Claude
+Code runs. An expired token is renewed exactly as Claude Code renews it, so the two share one
+sign-in:
+
+- `POST https://platform.claude.com/v1/oauth/token` with JSON `grant_type: "refresh_token"`,
+  `refresh_token`, `client_id: "9d1c250a-e61b-44d9-88ed-5944d1962f5e"` (Claude Code's client;
+  without it the endpoint answers 400 "Invalid request format") and `scope` (the stored
+  `scopes`, space-separated).
+- Only while holding Claude Code's refresh lock: the directories `~/.claude/.oauth_refresh.lock`
+  and the legacy `~/.claude.lock`, created exclusively (proper-lockfile style, abandoned after
+  60 s without an mtime update). Under the lock the file is re-read first; if Claude Code has
+  already renewed, its token is used instead.
+- The response's `access_token`, rotated `refresh_token`, `expires_in` and
+  `refresh_token_expires_in` are written back (compare-and-swap: only if the stored refresh
+  token is still the one spent), keeping every other field in the file.
+
+The local cache is the fallback when the API is unreachable. Note the live payload writes `utilization`
 as a float and may carry percents only in `limits[]`, so parsers must accept both. The driving limit
 is the `limits[]` entry with `is_active: true`, falling back to the highest
 percent. The cache refreshes whenever Claude Code runs, so the app displays the

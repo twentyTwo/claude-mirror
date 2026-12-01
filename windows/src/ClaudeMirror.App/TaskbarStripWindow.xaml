@@ -12,13 +12,27 @@
         Tapped="OnRootTapped"
         RightTapped="OnRootRightTapped"
         ToolTipService.ToolTip="Claude usage — click to open, right-click for menu">
-        <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center" HorizontalAlignment="Center">
-            <TextBlock x:Name="FiveLabel" Text="5h" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
-            <TextBlock x:Name="FiveValue" Text="--" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
-            <TextBlock x:Name="Separator" Text="·" FontSize="12" VerticalAlignment="Center" />
-            <TextBlock x:Name="SevenLabel" Text="7d" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
-            <TextBlock x:Name="SevenValue" Text="--" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
-        </StackPanel>
+        <!-- One line per window: label, percent used, time left until it resets.
+             The Viewbox only ever shrinks, so a small-icons taskbar still fits both lines. -->
+        <Viewbox Stretch="Uniform" StretchDirection="DownOnly" Margin="8,3,8,4">
+            <Grid ColumnSpacing="6">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <TextBlock x:Name="FiveLabel" Text="5h" FontSize="11" FontWeight="SemiBold" LineHeight="15" LineStackingStrategy="BlockLineHeight" VerticalAlignment="Center" />
+                <TextBlock x:Name="FiveValue" Grid.Column="1" Text="--" FontSize="12" FontWeight="SemiBold" LineHeight="15" LineStackingStrategy="BlockLineHeight" TextAlignment="Right" VerticalAlignment="Center" />
+                <TextBlock x:Name="FiveLeft" Grid.Column="2" FontSize="11" LineHeight="15" LineStackingStrategy="BlockLineHeight" VerticalAlignment="Center" />
+                <TextBlock x:Name="SevenLabel" Grid.Row="1" Text="7d" FontSize="11" FontWeight="SemiBold" LineHeight="15" LineStackingStrategy="BlockLineHeight" VerticalAlignment="Center" />
+                <TextBlock x:Name="SevenValue" Grid.Row="1" Grid.Column="1" Text="--" FontSize="12" FontWeight="SemiBold" LineHeight="15" LineStackingStrategy="BlockLineHeight" TextAlignment="Right" VerticalAlignment="Center" />
+                <TextBlock x:Name="SevenLeft" Grid.Row="1" Grid.Column="2" FontSize="11" LineHeight="15" LineStackingStrategy="BlockLineHeight" VerticalAlignment="Center" />
+            </Grid>
+        </Viewbox>
         <!-- Bottom underline like the taskbar's app-indicator pill, in the driving pressure color. -->
         <Border x:Name="Underline" Height="2" VerticalAlignment="Bottom" />
     </Grid>

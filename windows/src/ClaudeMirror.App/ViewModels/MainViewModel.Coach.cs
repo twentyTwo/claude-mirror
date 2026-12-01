@@ -89,7 +89,7 @@ public partial class MainViewModel
         HeadroomUsed = Math.Min(100, h.UsedPercent);
         HeadroomElapsed = h.ElapsedFraction * 100;
         HeadroomUsedText = $"{h.UsedPercent:0}% of the weekly limit used";
-        HeadroomElapsedText = $"{h.ElapsedFraction:P0} of the week gone";
+        HeadroomElapsedText = $"{h.ElapsedFraction:P0} of the week gone · resets in {Formatting.TimeLeft(h.Left)}";
     }
 
     private void ApplyWeekdays(WeekdayPattern? w)
