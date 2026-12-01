@@ -150,15 +150,117 @@ public class RateLimitReaderTests : FixtureBase
         Assert.Equal(24, early.EffectiveFiveHourPercent);
         Assert.Equal(24, early.EffectiveSevenDayPercent);
 
-        // Weeks later (a days-old Claude Code cache): both windows are spent.
+        Assert.False(early.FiveHourUnknownSinceReset);
+        Assert.False(early.WeeklyUnknownSinceReset);
+
+        // Weeks later (a days-old Claude Code cache): both windows reset since the
+        // reading, so what was used since is unknown — not 0%, which claimed a free week.
         var later = info.AsOf(new DateTimeOffset(2026, 9, 26, 9, 0, 0, TimeSpan.Zero));
-        Assert.Equal(0, later.EffectiveFiveHourPercent);
+        Assert.True(later.FiveHourUnknownSinceReset);
+        Assert.True(later.WeeklyUnknownSinceReset);
+        Assert.Null(later.EffectiveFiveHourPercent);
         Assert.Null(later.EffectiveFiveHourResetsAt); // next 5-hour window starts on next use
-        Assert.Equal(0, later.EffectiveSevenDayPercent);
+        Assert.Null(later.EffectiveSevenDayPercent);
         Assert.Equal(new DateTimeOffset(2026, 10, 2, 11, 59, 59, TimeSpan.Zero), later.EffectiveSevenDayResetsAt!.Value, precision: TimeSpan.FromSeconds(1));
-        Assert.All(later.Limits, l => Assert.Equal(0, l.Percent));
-        Assert.Equal(UsagePressureState.Ok, UsagePressure.FromRateLimits(later).State);
+        Assert.Empty(later.Limits);
+        var pressure = UsagePressure.FromRateLimits(later);
+        Assert.Null(pressure.FiveHourFraction);
+        Assert.Null(pressure.WeeklyFraction);
+        Assert.Equal(UsagePressureState.Unknown, pressure.State);
+
+        // Rolling again later keeps it unknown and the weekly reset on its cadence.
+        var again = later.AsOf(new DateTimeOffset(2026, 10, 3, 9, 0, 0, TimeSpan.Zero));
+        Assert.Null(again.EffectiveSevenDayPercent);
+        Assert.Equal(new DateTimeOffset(2026, 10, 9, 11, 59, 59, TimeSpan.Zero), again.EffectiveSevenDayResetsAt!.Value, precision: TimeSpan.FromSeconds(1));
     }
+
+    [Fact]
+    public void AsOfOnlyBlanksTheWindowThatReset()
+    {
+        // 5-hour reset 2026-09-06 07:29:59Z has passed; weekly 2026-09-11 has not.
+        var info = RateLimitReader.Read(TempHomeWithUtilization(SampleJson))!;
+        var later = info.AsOf(new DateTimeOffset(2026, 9, 6, 9, 0, 0, TimeSpan.Zero));
+
+        Assert.True(later.FiveHourUnknownSinceReset);
+        Assert.Null(later.EffectiveFiveHourPercent);
+        Assert.False(later.WeeklyUnknownSinceReset);
+        Assert.Equal(24, later.EffectiveSevenDayPercent);
+    }
+
+    [Fact]
+    public void LiveLimitsStoreRoundTripsAReading()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "mirror-live-" + Guid.NewGuid().ToString("N"), "live-limits.json");
+        var store = new LiveLimitsStore(path);
+        Assert.Null(store.Load());
+
+        var info = RateLimitReader.Read(TempHomeWithUtilization(SampleJson))!;
+        store.Save(info);
+        var loaded = store.Load()!;
+
+        Assert.Equal(info.FetchedAt, loaded.FetchedAt);
+        Assert.Equal(info.EffectiveFiveHourPercent, loaded.EffectiveFiveHourPercent);
+        Assert.Equal(info.EffectiveSevenDayPercent, loaded.EffectiveSevenDayPercent);
+        Assert.Equal(info.EffectiveSevenDayResetsAt, loaded.EffectiveSevenDayResetsAt);
+        Assert.Equal(info.Limits, loaded.Limits);
+
+        File.WriteAllText(path, "not json");
+        Assert.Null(store.Load());
+    }
+
+    [Fact]
+    public void PluginLimitsAreReadFromTheNewestStoreFile()
+    {
+        var claudeDir = Path.Combine(Path.GetTempPath(), "mirror-plugin-" + Guid.NewGuid().ToString("N"));
+        var store = Directory.CreateDirectory(Path.Combine(claudeDir, "plugins", "store")).FullName;
+        Assert.Null(PluginLimitsReader.Read(claudeDir));
+
+        var old = Path.Combine(store, "usage-band_claude-usage-band-aaaa.json");
+        File.WriteAllText(old, """{ "limits": [ { "kind": "five_hour", "percentUsed": 90 } ] }""");
+        File.SetLastWriteTimeUtc(old, new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc));
+
+        var current = Path.Combine(store, "usage-band_claude-usage-band-bbbb.json");
+        File.WriteAllText(current, """
+            {
+              "limits": [
+                { "kind": "five_hour", "percentUsed": 23.4, "resetsAt": "2026-12-01T18:50:00.000Z" },
+                { "kind": "seven_day", "percentUsed": 30, "resetsAt": "2026-12-04T12:00:00.000Z" }
+              ]
+            }
+            """);
+        var savedAt = new DateTime(2026, 12, 1, 15, 30, 0, DateTimeKind.Utc);
+        File.SetLastWriteTimeUtc(current, savedAt);
+        File.WriteAllText(Path.Combine(store, "other-plugin_x.json"), """{ "limits": [] }""");
+
+        var info = PluginLimitsReader.Read(claudeDir)!;
+
+        Assert.Equal(new DateTimeOffset(savedAt), info.FetchedAt);
+        Assert.Equal(23, info.EffectiveFiveHourPercent);
+        Assert.Equal(new DateTimeOffset(2026, 12, 1, 18, 50, 0, TimeSpan.Zero), info.EffectiveFiveHourResetsAt);
+        Assert.Equal(30, info.EffectiveSevenDayPercent);
+        Assert.Equal(new DateTimeOffset(2026, 12, 4, 12, 0, 0, TimeSpan.Zero), info.EffectiveSevenDayResetsAt);
+    }
+
+    [Theory]
+    [InlineData("""{ "limits": [] }""")]
+    [InlineData("""{ "limits": [ { "kind": "five_hour" } ] }""")]
+    [InlineData("""{ "other": 1 }""")]
+    [InlineData("""[ 1, 2 ]""")]
+    public void PluginLimitsWithoutAWindowAreIgnored(string json)
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        Assert.Null(PluginLimitsReader.Parse(doc.RootElement, DateTimeOffset.UtcNow));
+    }
+
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(2, 2)]
+    [InlineData(3, 4)]
+    [InlineData(4, 8)]
+    [InlineData(5, 15)]
+    [InlineData(40, 15)]
+    public void RateLimitedBackoffDoublesUpToFifteenMinutes(int strikes, int minutes) =>
+        Assert.Equal(TimeSpan.FromMinutes(minutes), LiveRateLimitClient.RateLimitedBackoff(strikes));
 
     [Fact]
     public void WeeklyFallbackPrefersAllModelsEntry()

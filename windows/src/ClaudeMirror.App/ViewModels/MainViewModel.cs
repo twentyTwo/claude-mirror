@@ -26,9 +26,21 @@ public partial class MainViewModel : ObservableObject
 {
     private readonly AnalysisEngine _engine;
     private readonly DispatcherQueueTimer _timer;
+    private readonly LiveLimitsStore _liveLimitsStore = new(LiveLimitsStore.DefaultPath);
     private RateLimitInfo? _liveLimits;
     private DateTimeOffset _liveLimitsFetchedAt = DateTimeOffset.MinValue;
     private string _limitSourceText = "";
+    private bool _weeklyAwaitingLive;
+
+    private const string WaitingForLive = "waiting for live data";
+
+    /// <summary>How long the plugin's reading counts as current: the plugin saves on every change while Claude Code runs.</summary>
+    private static readonly TimeSpan PluginFreshFor = TimeSpan.FromMinutes(10);
+
+    private enum LimitSource { Plugin, Live, ClaudeCodeCache }
+
+    private static bool UnknownSinceReset(RateLimitInfo reading, DateTimeOffset now) =>
+        reading.AsOf(now) is { } r && (r.FiveHourUnknownSinceReset || r.WeeklyUnknownSinceReset);
 
     [ObservableProperty] public partial bool IsLoading { get; private set; } = true;
     [ObservableProperty] public partial string AsOfText { get; private set; } = "Loading…";
@@ -94,6 +106,9 @@ public partial class MainViewModel : ObservableObject
     {
         _engine = new AnalysisEngine();
         DataSourceText = $"Data source: {_engine.ClaudeDirectory}";
+        // The last live reading from a previous run; its age decides when to fetch again.
+        _liveLimits = _liveLimitsStore.Load();
+        if (_liveLimits is { } saved) _liveLimitsFetchedAt = saved.FetchedAt;
         InitInsights();
 
         _timer = dispatcher.CreateTimer();
@@ -128,30 +143,52 @@ public partial class MainViewModel : ObservableObject
         {
             var snapshot = await Task.Run(() => _engine.Analyze());
 
-            // Live limits from Anthropic's API (throttled to every 5 minutes).
-            // Whichever of the live result and Claude Code's cache is newer wins:
-            // the cache can be days old, and it is also newer than a live result
-            // whenever Claude Code has fetched since we last did.
-            if (DateTimeOffset.Now - _liveLimitsFetchedAt > TimeSpan.FromMinutes(5))
+            var now = snapshot.AsOf;
+
+            // Three sources; the newest reading wins:
+            // - the usage-band plugin's saved limits: current whenever Claude Code runs, no network call;
+            // - Mirror's own fetch from Anthropic's usage endpoint, which is rate-limited (429);
+            // - Claude Code's cachedUsageUtilization, which can be days old.
+            var plugin = PluginLimitsReader.Read(_engine.ClaudeDirectory);
+            var pluginFresh = plugin is not null && now - plugin.FetchedAt < PluginFreshFor && !UnknownSinceReset(plugin, now);
+
+            // Ask Anthropic only when the plugin has nothing fresh: every 5 minutes, or at
+            // once when a reset has passed since the newest reading made its percent unknown.
+            var newestReading = new[] { plugin, _liveLimits }.Where(r => r is not null).MaxBy(r => r!.FetchedAt);
+            var resetSinceReading = newestReading is not null && UnknownSinceReset(newestReading, now);
+            if (!pluginFresh && (resetSinceReading || DateTimeOffset.Now - _liveLimitsFetchedAt > TimeSpan.FromMinutes(5)))
             {
                 var live = await _engine.FetchLiveRateLimitsAsync();
                 if (live is not null)
                 {
                     _liveLimits = live;
                     _liveLimitsFetchedAt = DateTimeOffset.Now;
+                    _liveLimitsStore.Save(live);
                 }
             }
+
             var cached = snapshot.RateLimits;
-            if (_liveLimits is { } liveInfo && (cached is null || liveInfo.FetchedAt >= cached.FetchedAt))
+            var best = new (RateLimitInfo? Info, LimitSource Source)[]
+                {
+                    (plugin, LimitSource.Plugin),
+                    (_liveLimits, LimitSource.Live),
+                    (cached, LimitSource.ClaudeCodeCache),
+                }
+                .Where(c => c.Info is not null)
+                .OrderByDescending(c => c.Info!.FetchedAt)
+                .FirstOrDefault();
+
+            if (best.Info is { } info)
             {
-                snapshot = snapshot with { RateLimits = liveInfo.AsOf(snapshot.AsOf) };
-                _limitSourceText = $"Live from Anthropic API (fetched {Age(liveInfo.FetchedAt, snapshot.AsOf)} ago)";
-            }
-            else if (cached is not null)
-            {
-                snapshot = snapshot with { RateLimits = cached.AsOf(snapshot.AsOf) };
-                _limitSourceText = $"From Claude Code cache ({Age(cached.FetchedAt, snapshot.AsOf)} old)"
-                                   + (_liveLimits is null ? " — live fetch unavailable" : "");
+                snapshot = snapshot with { RateLimits = info.AsOf(now) };
+                var age = Age(info.FetchedAt, now);
+                _limitSourceText = best.Source switch
+                {
+                    LimitSource.Plugin => $"From Claude Code via the usage-band plugin (updated {age} ago)",
+                    LimitSource.Live when now - info.FetchedAt < TimeSpan.FromMinutes(10) => $"Live from Anthropic API (fetched {age} ago)",
+                    LimitSource.Live => $"Last live reading, {age} old — waiting for Anthropic's API",
+                    _ => $"From Claude Code cache ({age} old)" + (_liveLimits is null ? " — live fetch unavailable" : ""),
+                };
             }
             else
             {
@@ -193,14 +230,14 @@ public partial class MainViewModel : ObservableObject
             var fiveReset = rl.EffectiveFiveHourResetsAt;
             FiveHourBudgetText = fivePct is { } fp
                 ? $"{fp}% · {ResetText(fiveReset, s.AsOf, unknown: "no window running")}"
-                : "no 5-hour data";
+                : rl.FiveHourUnknownSinceReset ? $"reset since the last reading · {WaitingForLive}" : "no 5-hour data";
             FiveHourDetail += ResetLine(fiveReset);
 
             var weekPct = rl.EffectiveSevenDayPercent;
             var weekReset = rl.EffectiveSevenDayResetsAt;
             SevenDayBudgetText = weekPct is { } wp
                 ? $"{wp}% · {ResetText(weekReset, s.AsOf, unknown: "reset time unknown")}"
-                : "no weekly data";
+                : rl.WeeklyUnknownSinceReset ? $"reset since the last reading · {WaitingForLive}" : "no weekly data";
             SevenDayDetail += ResetLine(weekReset);
         }
         else
@@ -216,7 +253,10 @@ public partial class MainViewModel : ObservableObject
         PressureColors = AppTheme.Status.For(p.State);
         var parts = new List<string>(2);
         if (p.FiveHourFraction is { } five) parts.Add(LimitText.Pill("5h", five, p.FiveHourResetsAt, s.AsOf));
+        else if (rl?.FiveHourUnknownSinceReset == true) parts.Add("5h ?");
         if (p.WeeklyFraction is { } week) parts.Add(LimitText.Pill("7d", week, p.WeeklyResetsAt, s.AsOf));
+        else if (rl?.WeeklyUnknownSinceReset == true) parts.Add("7d ?");
+        _weeklyAwaitingLive = rl?.WeeklyUnknownSinceReset == true;
         PressureToolTip = LimitText.ToolTip(p, s.AsOf);
         PressureText = parts.Count > 0 ? string.Join("  ·  ", parts) : "no limit data";
 

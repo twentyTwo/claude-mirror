@@ -35,6 +35,11 @@ public sealed class LiveRateLimitClient
     private readonly string _claudeDirectory;
     private readonly HttpClient _http;
     private long _cooldownUntilUtcMs;
+    private int _rateLimitedStrikes;
+
+    /// <summary>Wait after the <paramref name="strikes"/>-th 429 in a row: doubles from 1 minute, capped at 15.</summary>
+    public static TimeSpan RateLimitedBackoff(int strikes) =>
+        TimeSpan.FromMinutes(Math.Min(15, Math.Pow(2, Math.Clamp(strikes, 1, 5) - 1)));
     private long _refreshCooldownUntilUtcMs;
 
     public LiveRateLimitClient(string claudeDirectory, HttpClient? http = null)
@@ -77,11 +82,15 @@ public sealed class LiveRateLimitClient
 
         if (status == 429)
         {
-            Interlocked.Exchange(ref _cooldownUntilUtcMs, DateTimeOffset.UtcNow.AddSeconds(60).ToUnixTimeMilliseconds());
+            // Other tools poll the same endpoint, so a fixed short wait kept it throttled.
+            // Back off 1, 2, 4, 8 then 15 minutes until a fetch gets through.
+            var strikes = Interlocked.Increment(ref _rateLimitedStrikes);
+            Interlocked.Exchange(ref _cooldownUntilUtcMs, NowMs + (long)RateLimitedBackoff(strikes).TotalMilliseconds);
             return null;
         }
 
         if (status != 200) return null;
+        Interlocked.Exchange(ref _rateLimitedStrikes, 0);
 
         try
         {

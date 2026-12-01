@@ -69,7 +69,9 @@ public partial class MainViewModel
         if (h is null)
         {
             HeadroomHeadline = "Your week";
-            HeadroomGuidance = "Needs live limit data from Claude Code — run Claude Code once to fill its usage cache.";
+            HeadroomGuidance = _weeklyAwaitingLive
+                ? "Your week reset after the last limit reading, so how much is left is unknown. Waiting for a live update from Anthropic."
+                : "Needs live limit data from Claude Code — run Claude Code once to fill its usage cache.";
             HeadroomStatusText = "";
             HeadroomColors = AppTheme.Status.Unknown;
             HeadroomUsed = HeadroomElapsed = 0;
