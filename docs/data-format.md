@@ -86,12 +86,36 @@ sign-in:
   `refresh_token_expires_in` are written back (compare-and-swap: only if the stored refresh
   token is still the one spent), keeping every other field in the file.
 
-The local cache is the fallback when the API is unreachable. Note the live payload writes `utilization`
-as a float and may carry percents only in `limits[]`, so parsers must accept both. The driving limit
-is the `limits[]` entry with `is_active: true`, falling back to the highest
-percent. The cache refreshes whenever Claude Code runs, so the app displays the
-cache age. Anthropic plans have a 5-hour session limit and a 7-day weekly limit
-(there is no daily limit).
+Note the live payload writes `utilization` as a float and may carry percents only in
+`limits[]`, so parsers must accept both. The driving limit is the `limits[]` entry with
+`is_active: true`, falling back to the highest percent. Anthropic plans have a 5-hour
+session limit and a 7-day weekly limit (there is no daily limit).
+
+The usage endpoint is rate-limited and answers `429` ("Rate limited. Please try again
+later.") when polled too often; the limit appears to be shared by everything using the same
+sign-in. After a 429 the app waits 1, 2, 4, 8, then 15 minutes before asking again. The last
+successful reading is saved to `%LOCALAPPDATA%\ClaudeMirror\live-limits.json`, so a restart
+starts from it.
+
+In practice `cachedUsageUtilization` is not refreshed on every Claude Code run and can be
+days old. A fresher source is the **usage-band plugin**: Claude Code hands rate limits to
+plugins with every API response, and the plugin saves the latest to
+`~/.claude/plugins/store/usage-band_<install id>.json`:
+
+```
+{ "limits": [ { "kind": "five_hour", "percentUsed": 23, "resetsAt": "<ISO-8601>" },
+              { "kind": "seven_day", "percentUsed": 30, "resetsAt": "<ISO-8601>" } ] }
+```
+
+The file has no timestamp, so its last-write time is the reading's time. The app reads the
+newest `usage-band_*.json` (the install id can change), and calls the usage endpoint only when
+that reading is over 10 minutes old or a reset has passed since it.
+
+Of the three readings — plugin, live fetch, Claude Code's cache — the newest wins, and the app
+shows which one and how old it is. A window whose reset time has passed since the reading has
+an **unknown** percent until the next reading: it restarted at 0%, but anything used since is
+not in the data, so showing 0% would claim a free window. The weekly reset rolls forward by
+7 days; a new 5-hour window only starts on the next message, so its reset is unknown too.
 
 For machines without this cache, the app falls back to comparing local
 transcript tokens in the same two windows against user-configured budgets.
