@@ -136,11 +136,14 @@ Both limits are visible on the taskbar button itself, and as text on the taskbar
 | Data | Source |
 |---|---|
 | Token usage | `~/.claude/projects/<encoded-cwd>/*.jsonl` transcripts (assistant entries with `message.usage`) |
-| Rate limits (5h / weekly, reset times, severity) | **Live** from `api.anthropic.com/api/oauth/usage` using Claude Code's own OAuth credentials (same as `/usage`), fetched every 5 min; falls back to the `cachedUsageUtilization` cache in `~/.claude.json` when the API is unreachable |
+| Rate limits (5h / weekly, reset times, severity) | The newest of three readings: the limits the [usage-band](https://github.com/twentyTwo/claude-usage-band) Claude Code plugin saves (current whenever Claude Code runs); a **live** fetch from `api.anthropic.com/api/oauth/usage` using Claude Code's own OAuth credentials (same as `/usage`), made only when the plugin's reading is over 10 minutes old; and the `cachedUsageUtilization` cache in `~/.claude.json`, which can be days old. The source and its age are shown under **Limits**. |
 | Plan tier | `~/.claude.json` → `oauthAccount.*RateLimitTier` |
 | Cost | **Estimates** from a bundled `pricing.json` (USD per 1M tokens, prefix-matched per model). Not billing data; unpriced models show `n/a`. |
 
 Details and edge cases: [docs/data-format.md](docs/data-format.md).
+
+When a limit has reset since the newest reading, its percent shows as unknown
+(`5h ?`, "waiting for live data") rather than 0%, until a new reading arrives.
 
 Token/cost analysis is fully local. The only network calls are the live-limits fetch to
 api.anthropic.com using Claude Code's existing credentials and, when that sign-in has
