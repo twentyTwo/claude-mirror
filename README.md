@@ -178,3 +178,10 @@ macos/                       # parked skeleton — Swift package manifest + pric
   and fixture-tested, but Claude Code changes may surface as test failures.
 - Cost figures are estimates from a bundled price table.
 - macOS app: not yet implemented.
+
+## License
+
+Free and open source under the [MIT License](LICENSE).
+
+Claude Mirror is an independent project. It is not made, endorsed or supported by
+Anthropic. "Claude" and "Claude Code" are trademarks of Anthropic, PBC.
