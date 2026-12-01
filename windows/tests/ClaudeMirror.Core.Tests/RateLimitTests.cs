@@ -208,6 +208,50 @@ public class RateLimitReaderTests : FixtureBase
         Assert.Null(store.Load());
     }
 
+    [Fact]
+    public void PluginLimitsAreReadFromTheNewestStoreFile()
+    {
+        var claudeDir = Path.Combine(Path.GetTempPath(), "mirror-plugin-" + Guid.NewGuid().ToString("N"));
+        var store = Directory.CreateDirectory(Path.Combine(claudeDir, "plugins", "store")).FullName;
+        Assert.Null(PluginLimitsReader.Read(claudeDir));
+
+        var old = Path.Combine(store, "usage-band_claude-usage-band-aaaa.json");
+        File.WriteAllText(old, """{ "limits": [ { "kind": "five_hour", "percentUsed": 90 } ] }""");
+        File.SetLastWriteTimeUtc(old, new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc));
+
+        var current = Path.Combine(store, "usage-band_claude-usage-band-bbbb.json");
+        File.WriteAllText(current, """
+            {
+              "limits": [
+                { "kind": "five_hour", "percentUsed": 23.4, "resetsAt": "2026-12-01T18:50:00.000Z" },
+                { "kind": "seven_day", "percentUsed": 30, "resetsAt": "2026-12-04T12:00:00.000Z" }
+              ]
+            }
+            """);
+        var savedAt = new DateTime(2026, 12, 1, 15, 30, 0, DateTimeKind.Utc);
+        File.SetLastWriteTimeUtc(current, savedAt);
+        File.WriteAllText(Path.Combine(store, "other-plugin_x.json"), """{ "limits": [] }""");
+
+        var info = PluginLimitsReader.Read(claudeDir)!;
+
+        Assert.Equal(new DateTimeOffset(savedAt), info.FetchedAt);
+        Assert.Equal(23, info.EffectiveFiveHourPercent);
+        Assert.Equal(new DateTimeOffset(2026, 12, 1, 18, 50, 0, TimeSpan.Zero), info.EffectiveFiveHourResetsAt);
+        Assert.Equal(30, info.EffectiveSevenDayPercent);
+        Assert.Equal(new DateTimeOffset(2026, 12, 4, 12, 0, 0, TimeSpan.Zero), info.EffectiveSevenDayResetsAt);
+    }
+
+    [Theory]
+    [InlineData("""{ "limits": [] }""")]
+    [InlineData("""{ "limits": [ { "kind": "five_hour" } ] }""")]
+    [InlineData("""{ "other": 1 }""")]
+    [InlineData("""[ 1, 2 ]""")]
+    public void PluginLimitsWithoutAWindowAreIgnored(string json)
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        Assert.Null(PluginLimitsReader.Parse(doc.RootElement, DateTimeOffset.UtcNow));
+    }
+
     [Theory]
     [InlineData(1, 1)]
     [InlineData(2, 2)]

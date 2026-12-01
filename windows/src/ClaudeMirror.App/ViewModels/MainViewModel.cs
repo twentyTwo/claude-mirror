@@ -34,6 +34,14 @@ public partial class MainViewModel : ObservableObject
 
     private const string WaitingForLive = "waiting for live data";
 
+    /// <summary>How long the plugin's reading counts as current: the plugin saves on every change while Claude Code runs.</summary>
+    private static readonly TimeSpan PluginFreshFor = TimeSpan.FromMinutes(10);
+
+    private enum LimitSource { Plugin, Live, ClaudeCodeCache }
+
+    private static bool UnknownSinceReset(RateLimitInfo reading, DateTimeOffset now) =>
+        reading.AsOf(now) is { } r && (r.FiveHourUnknownSinceReset || r.WeeklyUnknownSinceReset);
+
     [ObservableProperty] public partial bool IsLoading { get; private set; } = true;
     [ObservableProperty] public partial string AsOfText { get; private set; } = "Loading…";
     [ObservableProperty] public partial string FiveHourTokens { get; private set; } = "–";
@@ -135,15 +143,20 @@ public partial class MainViewModel : ObservableObject
         {
             var snapshot = await Task.Run(() => _engine.Analyze());
 
-            // Live limits from Anthropic's API (throttled to every 5 minutes).
-            // Whichever of the live result and Claude Code's cache is newer wins:
-            // the cache can be days old, and it is also newer than a live result
-            // whenever Claude Code has fetched since we last did.
-            // A reset since the last live reading makes its percent unknown: fetch now, not in 5 minutes.
-            var resetSinceLive = _liveLimits is { } last
-                && last.AsOf(snapshot.AsOf) is { } rolled
-                && (rolled.FiveHourUnknownSinceReset || rolled.WeeklyUnknownSinceReset);
-            if (resetSinceLive || DateTimeOffset.Now - _liveLimitsFetchedAt > TimeSpan.FromMinutes(5))
+            var now = snapshot.AsOf;
+
+            // Three sources; the newest reading wins:
+            // - the usage-band plugin's saved limits: current whenever Claude Code runs, no network call;
+            // - Mirror's own fetch from Anthropic's usage endpoint, which is rate-limited (429);
+            // - Claude Code's cachedUsageUtilization, which can be days old.
+            var plugin = PluginLimitsReader.Read(_engine.ClaudeDirectory);
+            var pluginFresh = plugin is not null && now - plugin.FetchedAt < PluginFreshFor && !UnknownSinceReset(plugin, now);
+
+            // Ask Anthropic only when the plugin has nothing fresh: every 5 minutes, or at
+            // once when a reset has passed since the newest reading made its percent unknown.
+            var newestReading = new[] { plugin, _liveLimits }.Where(r => r is not null).MaxBy(r => r!.FetchedAt);
+            var resetSinceReading = newestReading is not null && UnknownSinceReset(newestReading, now);
+            if (!pluginFresh && (resetSinceReading || DateTimeOffset.Now - _liveLimitsFetchedAt > TimeSpan.FromMinutes(5)))
             {
                 var live = await _engine.FetchLiveRateLimitsAsync();
                 if (live is not null)
@@ -153,19 +166,29 @@ public partial class MainViewModel : ObservableObject
                     _liveLimitsStore.Save(live);
                 }
             }
+
             var cached = snapshot.RateLimits;
-            if (_liveLimits is { } liveInfo && (cached is null || liveInfo.FetchedAt >= cached.FetchedAt))
+            var best = new (RateLimitInfo? Info, LimitSource Source)[]
+                {
+                    (plugin, LimitSource.Plugin),
+                    (_liveLimits, LimitSource.Live),
+                    (cached, LimitSource.ClaudeCodeCache),
+                }
+                .Where(c => c.Info is not null)
+                .OrderByDescending(c => c.Info!.FetchedAt)
+                .FirstOrDefault();
+
+            if (best.Info is { } info)
             {
-                snapshot = snapshot with { RateLimits = liveInfo.AsOf(snapshot.AsOf) };
-                _limitSourceText = snapshot.AsOf - liveInfo.FetchedAt < TimeSpan.FromMinutes(10)
-                    ? $"Live from Anthropic API (fetched {Age(liveInfo.FetchedAt, snapshot.AsOf)} ago)"
-                    : $"Last live reading, {Age(liveInfo.FetchedAt, snapshot.AsOf)} old — waiting for Anthropic's API";
-            }
-            else if (cached is not null)
-            {
-                snapshot = snapshot with { RateLimits = cached.AsOf(snapshot.AsOf) };
-                _limitSourceText = $"From Claude Code cache ({Age(cached.FetchedAt, snapshot.AsOf)} old)"
-                                   + (_liveLimits is null ? " — live fetch unavailable" : "");
+                snapshot = snapshot with { RateLimits = info.AsOf(now) };
+                var age = Age(info.FetchedAt, now);
+                _limitSourceText = best.Source switch
+                {
+                    LimitSource.Plugin => $"From Claude Code via the usage-band plugin (updated {age} ago)",
+                    LimitSource.Live when now - info.FetchedAt < TimeSpan.FromMinutes(10) => $"Live from Anthropic API (fetched {age} ago)",
+                    LimitSource.Live => $"Last live reading, {age} old — waiting for Anthropic's API",
+                    _ => $"From Claude Code cache ({age} old)" + (_liveLimits is null ? " — live fetch unavailable" : ""),
+                };
             }
             else
             {
